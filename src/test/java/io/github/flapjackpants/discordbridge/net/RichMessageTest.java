@@ -27,13 +27,13 @@ class RichMessageTest {
 						new MediaRef(MediaRef.Kind.VIDEO, "https://cdn.discordapp.com/v.mp4", null, 10, 20, -1,
 								"video/mp4", "v.mp4")),
 				List.of(new EmojiRef(":smile:", Emojis.customUrl("123", false), false),
-						new EmojiRef("😀", Emojis.twemojiUrl("😀"), false)));
+						new EmojiRef("😀", Emojis.twemojiUrl("😀"), false)), 0xE67E22);
 	}
 
 	private static RichMessage withoutEmojis() {
 		RichMessage f = full();
 		return new RichMessage(f.authorDisplayName(), f.authorUsername(), f.avatarUrl(), f.content(),
-				f.replyToName(), f.jumpUrl(), f.stickerNames(), f.media(), List.of());
+				f.replyToName(), f.jumpUrl(), f.stickerNames(), f.media(), List.of(), null);
 	}
 
 	private static void writeHeader(ByteBuf buf) {
@@ -56,7 +56,7 @@ class RichMessageTest {
 		List<MediaRef> linked = f.media().stream().map(r -> new MediaRef(r.kind(), r.url(), r.proxyUrl(), r.width(),
 				r.height(), r.sizeBytes(), r.contentType(), r.fileName(), "https://tenor.com/view/x")).toList();
 		RichMessage m = new RichMessage(f.authorDisplayName(), f.authorUsername(), f.avatarUrl(), f.content(),
-				f.replyToName(), f.jumpUrl(), f.stickerNames(), linked, f.emojis());
+				f.replyToName(), f.jumpUrl(), f.stickerNames(), linked, f.emojis(), f.authorColor());
 		ByteBuf buf = Unpooled.buffer();
 		RichMessage.STREAM_CODEC.encode(buf, m);
 		RichMessage back = RichMessage.STREAM_CODEC.decode(buf);
@@ -70,7 +70,7 @@ class RichMessageTest {
 		RichMessage m = withoutEmojis();
 		ByteBuf buf = Unpooled.buffer();
 		RichMessage.STREAM_CODEC.encode(buf, m);
-		buf.writerIndex(buf.writerIndex() - 3);
+		buf.writerIndex(buf.writerIndex() - 7); // color int, emoji count, two empty links
 		RichMessage back = RichMessage.STREAM_CODEC.decode(buf);
 		assertEquals(m, back);
 		assertNull(back.media().get(0).linkUrl());
@@ -79,9 +79,31 @@ class RichMessageTest {
 	}
 
 	@Test
+	void decodesV3WithoutColor() {
+		ByteBuf buf = Unpooled.buffer();
+		RichMessage.STREAM_CODEC.encode(buf, full());
+		buf.writerIndex(buf.writerIndex() - 4);
+		RichMessage back = RichMessage.STREAM_CODEC.decode(buf);
+		assertNull(back.authorColor());
+		assertEquals(full().emojis(), back.emojis());
+	}
+
+	@Test
+	void colorOutOfRangeIsNone() {
+		ByteBuf buf = Unpooled.buffer();
+		RichMessage.STREAM_CODEC.encode(buf, full());
+		buf.setInt(buf.writerIndex() - 4, 0x1FFFFFFF);
+		assertNull(RichMessage.STREAM_CODEC.decode(buf).authorColor());
+		buf.clear();
+		RichMessage.STREAM_CODEC.encode(buf, full());
+		buf.setInt(buf.writerIndex() - 4, 0);
+		assertEquals(0, RichMessage.STREAM_CODEC.decode(buf).authorColor());
+	}
+
+	@Test
 	void nullsRoundTrip() {
 		RichMessage m = new RichMessage("a", "b", null, "c", null, "", List.of(),
-				List.of(new MediaRef(MediaRef.Kind.STATIC, null, null, 0, 0, -1, "", "")), List.of());
+				List.of(new MediaRef(MediaRef.Kind.STATIC, null, null, 0, 0, -1, "", "")), List.of(), null);
 		ByteBuf buf = Unpooled.buffer();
 		RichMessage.STREAM_CODEC.encode(buf, m);
 		RichMessage back = RichMessage.STREAM_CODEC.decode(buf);
@@ -97,7 +119,7 @@ class RichMessageTest {
 		List<String> stickers = java.util.Collections.nCopies(10, "s");
 		MediaRef ref = new MediaRef(MediaRef.Kind.STATIC, null, null, 0, 0, -1, "", "");
 		RichMessage m = new RichMessage("n".repeat(300), "u", null, "c", null, "", stickers,
-				java.util.Collections.nCopies(20, ref), List.of());
+				java.util.Collections.nCopies(20, ref), List.of(), null);
 		ByteBuf buf = Unpooled.buffer();
 		RichMessage.STREAM_CODEC.encode(buf, m);
 		RichMessage back = RichMessage.STREAM_CODEC.decode(buf);
@@ -164,8 +186,9 @@ class RichMessageTest {
 	@Test
 	void fromCollectsEmojis() {
 		InboundMessage in = new InboundMessage("a", "b", "a :x: 😀", null, List.of(), List.of(), "j",
-				null, List.of(), List.of(new Emojis.CustomTag("x", "7", false)));
+				null, List.of(), List.of(new Emojis.CustomTag("x", "7", false)), 0x123456);
 		RichMessage r = RichMessage.from(in, new BridgeConfig());
+		assertEquals(0x123456, r.authorColor());
 		assertEquals(List.of(":x:", "😀"), r.emojis().stream().map(EmojiRef::text).toList());
 		List<String> segmentEmojis = InboundFormatter.format(in, new BridgeConfig()).stream()
 				.filter(s -> s.role() == Role.EMOJI).map(Segment::text).toList();

@@ -6,8 +6,9 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 ## Features
 
-- Minecraft → Discord: chat (via webhook with the player's name and head avatar), join/leave, deaths, server start/stop.
+- Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths, advancements and server start/stop appear under the server's name and icon. Both go through a webhook.
 - Discord → Minecraft: messages appear as colored system messages with a hover showing the Discord account and a clickable link to the message. Attachments appear as clickable `[image]` / `[file: name]` labels.
+- Discord replies show the original message in a gray line above them; hover it for more of the text. A player whose Minecraft message is answered sees their name in yellow and hears a ping; modded clients can choose the sound. Without a webhook the bridge cannot tell whose message it was, so there is no highlight or ping.
 - Works with vanilla clients. Mass mentions (`@everyone`, `@here`) are neutralized in both directions.
 
 ## Requirements
@@ -33,7 +34,9 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 5. In Discord enable Developer Mode (User Settings → Advanced), right-click the target channel → **Copy ID**.
 6. Put the token and channel ID in the config (below), then run `discordbridge reload` from the console.
 
-Without **Manage Webhooks** the bridge falls back to bot messages formatted as `**Name**: text`.
+Without **Manage Webhooks** the bridge falls back to bot messages formatted as `**Name**: text`, and `/discordbridge status` shows the reason. A player whose name contains `discord` or `clyde` is always sent this way, because Discord refuses those webhook names.
+
+The server icon is found the way Minecraft finds it for the server list: `server-icon.png` in the server folder, otherwise `icon.png` inside the world save. Singleplayer worlds get an `icon.png` automatically; dedicated servers do not. The bridge uploads it as the webhook's avatar on start and on `/discordbridge reload`, replacing any avatar set by hand. With neither file, the webhook keeps its current avatar.
 
 ## Configuration
 
@@ -44,14 +47,16 @@ File: `config/discordbridge-server.json`. The token can instead come from the en
 | `token` | `""` | Bot token. Never share it. |
 | `channelId` | `""` | Numeric ID of the bridged channel. |
 | `enableInSingleplayer` | `false` | Run the bridge in singleplayer worlds. |
-| `useWebhook` | `true` | Send chat through a webhook named `DiscordBridge`. |
+| `useWebhook` | `true` | Send chat through a webhook named `Minecraft Bridge`. |
 | `avatarUrlTemplate` | `https://mc-heads.net/avatar/{uuid}/64` | Avatar URL; `{uuid}` and `{name}` are replaced. |
+| `serverName` | `Minecraft Server` | Name shown on server events. Up to 80 characters; must not contain `discord` or `clyde`. |
 | `discordPrefix` | `[Discord] ` | Prefix on Discord messages shown to vanilla clients (modded clients use their own setting). |
 | `prefixColor` | `#5865F2` | Prefix color. |
-| `nameColor` | `#7289DA` | Author name color. |
+| `nameColor` | `#7289DA` | Author name color, when no role color is shown. |
 | `messageColor` | `#FFFFFF` | Message text color. |
 | `relayJoinLeave` | `true` | Relay joins and leaves. |
 | `relayDeaths` | `true` | Relay player deaths. |
+| `relayAdvancements` | `true` | Relay advancements announced in chat. |
 | `relayServerStatus` | `true` | Relay server start/stop. |
 | `maxInboundLength` | `512` | Max characters of an inbound Discord message. |
 | `maxInboundLines` | `5` | Max lines of an inbound Discord message. |
@@ -65,12 +70,12 @@ Existing server config files also keep their saved `discordPrefix`.
 
 ## Modded clients
 
-Clients with the mod get rich messages (author, avatar, media list) after a `discordbridge:hello` v2 handshake.
+Clients with the mod get rich messages (author, avatar, media list) after a `discordbridge:hello` handshake.
 Vanilla clients, and everyone when `richMedia` is `false`, see the same chat line as before.
 Media URLs are limited to `mediaAllowedHosts`; the server never fetches media itself. Download size limits are set per client (`maxDownloadBytes`). When media shows inline, its link is hidden; failed or oversized media keep the link with `(epic embed fail)` or `(media too large)`.
 Discord emojis show inline at text size: custom, animated and other-server (Nitro) emojis from `cdn.discordapp.com`, Unicode emojis as Twemoji from `cdn.jsdelivr.net`. These two hosts are used for emoji images even when they are not in `allowedHosts`. With `mode` `OFF` or `showInChatOverlay` `false`, or if an image fails, the emoji shows as text (`:name:`). Vanilla clients always see text.
-Rich messages need the same mod version on server and client (protocol v3). Mismatched versions get plain chat.
-The client prefix and color below apply only when the server has `richMedia` on.
+Rich messages need the same mod version on server and client (protocol v4). Mismatched versions get plain chat.
+The client prefix, prefix color and role colors below apply only when the server has `richMedia` on.
 
 ### Client settings
 
@@ -85,7 +90,10 @@ File: `config/discordbridge-client.json`. Editable in-game through [Mod Menu](ht
 | `clickToReveal` | `false` | Hide media until clicked. |
 | `showInChatOverlay` | `true` | `false` turns media off: nothing is fetched and links stay as plain text. |
 | `discordPrefix` | `[Discord]` | Prefix before Discord messages; blank hides it. |
+| `showPrefix` | `true` | `false` hides the prefix. |
 | `discordColor` | `#5865F2` | Prefix color (`#RRGGBB`). |
+| `replySound` | `XP` | Sound when someone on Discord replies to your message: `XP` (experience orb) or `DISCORD` (a Discord-style chime made for this mod, not Discord's own sound). |
+| `roleColors` | `true` | Color author names with their Discord role color. Authors without a colored role keep the server's `nameColor`; gradient roles use their first color. |
 
 Other keys in the file are file-only.
 
@@ -109,6 +117,14 @@ The bot token grants full control of the bot. Never share it, commit it, or type
 ```
 
 The shaded jar is `build/libs/discordbridge-<version>.jar`. Run the tests alone with `./gradlew test`.
+
+```bash
+./gradlew runClientGameTest
+```
+
+This opens a real Minecraft client, sends it Discord-style messages, clicks through the settings screen, and compares screenshots with the reference images in `src/gametest/resources/templates`. It needs a display and no Discord bot, and `build` does not run it. The screenshots it took are in `build/run/clientGameTest/screenshots`.
+
+After an intended visual change, delete the affected reference image and run it again to save a new one. Look at the new image before you commit it: a missing reference is saved, not reported as a failure.
 
 ## License
 

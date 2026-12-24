@@ -21,7 +21,6 @@ public final class ComponentRenderer {
 				case PREFIX -> Style.EMPTY.withColor(TextColor.fromRgb(BridgeConfig.parseHexColor(cfg.prefixColor, 0x5865F2)));
 				case NAME -> Style.EMPTY.withColor(TextColor.fromRgb(BridgeConfig.parseHexColor(cfg.nameColor, 0x7289DA)));
 				case BODY, EMOJI -> Style.EMPTY.withColor(TextColor.fromRgb(BridgeConfig.parseHexColor(cfg.messageColor, 0xFFFFFF)));
-				case REPLY -> Style.EMPTY.withColor(ChatFormatting.GRAY);
 				case ATTACHMENT -> Style.EMPTY.withColor(ChatFormatting.AQUA).withUnderlined(true);
 			};
 			if (seg.clickUrl() != null) {
@@ -37,6 +36,20 @@ public final class ComponentRenderer {
 			root.append(Component.literal(seg.text()).withStyle(style));
 		}
 		return root;
+	}
+
+	/** Recolors the author name of a {@link #render}ed message; hover and click stay. */
+	public static Component withNameColor(Component rendered, int rgb) {
+		int nameIndex = 1; // after the prefix, see InboundFormatter.format
+		List<Component> kids = rendered.getSiblings();
+		if (kids.size() <= nameIndex) {
+			return rendered;
+		}
+		MutableComponent out = rendered.plainCopy().setStyle(rendered.getStyle());
+		for (int i = 0; i < kids.size(); i++) {
+			out.append(i == nameIndex ? kids.get(i).copy().withColor(rgb) : kids.get(i));
+		}
+		return out;
 	}
 
 	public static Component withPrefix(Component rendered, String prefix, int rgb) {

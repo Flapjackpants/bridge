@@ -35,6 +35,11 @@ class TextSanitizerTest {
 	}
 
 	@Test
+	void eventBold() {
+		assertEquals("**X joined the game**", TextSanitizer.forDiscordEvent("X joined the game", Emphasis.BOLD));
+	}
+
+	@Test
 	void eventEscapesInner() {
 		assertEquals("*\\*a\\* joined*", TextSanitizer.forDiscordEvent("*a* joined", Emphasis.ITALIC));
 	}
@@ -66,6 +71,17 @@ class TextSanitizerTest {
 		assertTrue(out.length() <= 2000);
 		assertTrue(out.startsWith("*"));
 		assertTrue(out.endsWith("…*"));
+	}
+
+	@Test
+	void webhookNames() {
+		assertTrue(TextSanitizer.isWebhookNameAllowed("Minecraft Server"));
+		assertTrue(TextSanitizer.isWebhookNameAllowed("a".repeat(80)));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("a".repeat(81)));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("xDisCordx"));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("Clyde1"));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("  "));
+		assertFalse(TextSanitizer.isWebhookNameAllowed(null));
 	}
 
 	@Test

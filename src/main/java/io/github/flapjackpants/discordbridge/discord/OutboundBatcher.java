@@ -16,7 +16,7 @@ public final class OutboundBatcher {
 	private static final Logger LOG = LoggerFactory.getLogger("discordbridge");
 	private static final int MAX_CONTENT = 2000;
 
-	/** authorName null = send as the bot. */
+	/** authorName null = a server event, sent under the server's name and icon. */
 	public record Outbound(@Nullable String authorName, @Nullable String avatarUrl, String content) {}
 
 	private final int maxPending;

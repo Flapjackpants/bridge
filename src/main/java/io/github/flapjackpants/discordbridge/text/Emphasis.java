@@ -1,7 +1,7 @@
 package io.github.flapjackpants.discordbridge.text;
 
 public enum Emphasis {
-	BOLD_ITALIC("***"), ITALIC("*");
+	BOLD_ITALIC("***"), BOLD("**"), ITALIC("*");
 
 	private final String marker;
 

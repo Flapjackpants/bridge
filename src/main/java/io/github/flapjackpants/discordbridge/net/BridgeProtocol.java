@@ -4,8 +4,8 @@ import java.util.OptionalInt;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 public final class BridgeProtocol {
-	public static final int VERSION = 3;
-	public static final int MIN_VERSION = 3;
+	public static final int VERSION = 4;
+	public static final int MIN_VERSION = 4;
 
 	private BridgeProtocol() {}
 
@@ -19,5 +19,6 @@ public final class BridgeProtocol {
 		PayloadTypeRegistry.serverboundPlay().register(HelloPayload.TYPE, HelloPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HelloPayload.TYPE, HelloPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RichMessagePayload.TYPE, RichMessagePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ReplyPingPayload.TYPE, ReplyPingPayload.CODEC);
 	}
 }

@@ -10,20 +10,28 @@ import io.github.flapjackpants.discordbridge.text.Emojis;
 import io.github.flapjackpants.discordbridge.text.Emphasis;
 import io.github.flapjackpants.discordbridge.text.InboundFormatter;
 import io.github.flapjackpants.discordbridge.text.InboundMessage;
+import io.github.flapjackpants.discordbridge.text.ReplyQuote;
 import io.github.flapjackpants.discordbridge.text.Segment;
 import io.github.flapjackpants.discordbridge.text.TextSanitizer;
+import java.awt.Color;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.EmbedType;
+import net.dv8tion.jda.api.entities.Icon;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
@@ -34,9 +42,11 @@ import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.events.session.SessionDisconnectEvent;
 import net.dv8tion.jda.api.events.session.SessionResumeEvent;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.exceptions.InvalidTokenException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.requests.restaction.AuditableRestAction;
 import net.dv8tion.jda.api.utils.ImageProxy;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import net.minecraft.network.chat.Component;
@@ -48,7 +58,8 @@ import org.slf4j.LoggerFactory;
 
 public final class DiscordBridge {
 	private static final Logger LOG = LoggerFactory.getLogger("discordbridge");
-	private static final String WEBHOOK_NAME = "DiscordBridge";
+	/** Identifies our webhook across restarts; Discord refuses names containing "discord". */
+	private static final String WEBHOOK_NAME = "Minecraft Bridge";
 	private static final long EMBED_WAIT_MS = 1500;
 	// Discord can take seconds to unfurl a large media link (a 4.6 MB GIF took ~2.6 s); update events end the wait early
 	private static final long MEDIA_EMBED_WAIT_MS = 8000;
@@ -70,6 +81,7 @@ public final class DiscordBridge {
 	private volatile @Nullable JDA jda;
 	private volatile @Nullable TextChannel channel;
 	private volatile @Nullable Webhook webhook;
+	private volatile boolean iconSent;
 	private volatile @Nullable ScheduledExecutorService scheduler;
 
 	public DiscordBridge(MinecraftServer server, BridgeConfig cfg) {
@@ -168,9 +180,59 @@ public final class DiscordBridge {
 	}
 
 	private void webhookFallback(Throwable err) {
-		LOG.warn("Missing Manage Webhooks permission; falling back to bot messages ({})", err.getMessage());
+		LOG.warn("Cannot use a webhook; falling back to bot messages: {}", err.getMessage());
 		webhook = null;
 		connected();
+		lastError = "Webhook unavailable: " + err.getMessage();
+	}
+
+	private void findOrCreateWebhook(TextChannel ch) {
+		long self = ch.getJDA().getSelfUser().getIdLong();
+		ch.retrieveWebhooks().queue(list -> {
+			Webhook found = list.stream()
+					.filter(w -> WEBHOOK_NAME.equals(w.getName())
+							&& w.getOwnerAsUser() != null
+							&& w.getOwnerAsUser().getIdLong() == self)
+					.findFirst().orElse(null);
+			if (found != null) {
+				useWebhook(found);
+			} else {
+				ch.createWebhook(WEBHOOK_NAME).queue(this::useWebhook, this::webhookFallback);
+			}
+		}, this::webhookFallback);
+	}
+
+	private void useWebhook(Webhook w) {
+		webhook = w;
+		uploadIcon(w, this::connected);
+	}
+
+	/** Same rule as the server list: server-icon.png, else the icon.png inside the world save. */
+	private Optional<Path> iconFile() {
+		return Optional.of(server.getFile("server-icon.png")).filter(Files::isRegularFile)
+				.or(() -> server.getWorldScreenshotFile().filter(Files::isRegularFile));
+	}
+
+	/** Makes the server icon the webhook's own avatar, which server events show. Runs {@code then} in every case. */
+	private void uploadIcon(Webhook w, Runnable then) {
+		Path icon = iconFile().orElse(null);
+		if (icon == null) {
+			then.run();
+			return;
+		}
+		iconSent = true;
+		Consumer<Throwable> failed = err -> {
+			LOG.warn("Could not set {} as the webhook avatar: {}", icon, err.getMessage());
+			then.run();
+		};
+		AuditableRestAction<Void> upload;
+		try {
+			upload = w.getManager().setAvatar(Icon.from(Files.readAllBytes(icon), Icon.IconType.PNG));
+		} catch (IOException | RuntimeException e) {
+			failed.accept(e);
+			return;
+		}
+		upload.queue(ok -> then.run(), failed);
 	}
 
 	private void deliver(OutboundBatcher.Outbound o) {
@@ -179,7 +241,11 @@ public final class DiscordBridge {
 			return;
 		}
 		Webhook wh = webhook;
-		if (o.authorName() == null || wh == null) {
+		if (wh != null && !iconSent) {
+			uploadIcon(wh, () -> {}); // the game writes a new world's icon.png only after the first player joins
+		}
+		String name = o.authorName() == null ? cfg.effectiveServerName() : o.authorName();
+		if (wh == null || !TextSanitizer.isWebhookNameAllowed(name)) {
 			String text = o.authorName() == null
 					? o.content()
 					: "**" + MarkdownSanitizer.escape(o.authorName()) + "**: " + o.content();
@@ -188,7 +254,7 @@ public final class DiscordBridge {
 					.queue(null, err -> LOG.warn("Failed to send Discord message: {}", err.getMessage()));
 		} else {
 			wh.sendMessage(o.content())
-					.setUsername(o.authorName())
+					.setUsername(name)
 					.setAvatarUrl(o.avatarUrl())
 					.setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
 					.queue(null, err -> LOG.warn("Failed to send Discord webhook message: {}", err.getMessage()));
@@ -209,13 +275,30 @@ public final class DiscordBridge {
 		ImageProxy avatar = message.getMember() != null
 				? message.getMember().getEffectiveAvatar()
 				: author.getEffectiveAvatar();
+		Color roleColor = message.getMember() == null ? null : message.getMember().getColors().getPrimary();
 		MediaPipeline.Policy policy = MediaPipeline.Policy.from(cfg);
 		String avatarUrl = avatar.getUrl(64);
 		return new InboundMessage(displayName, author.getName(), message.getContentDisplay(), replyTo,
 				attachments, stickers, message.getJumpUrl(),
 				policy.allows(avatarUrl) ? avatarUrl : null,
 				MediaPipeline.process(mediaCandidates(message), policy),
-				Emojis.parseCustomTags(message.getContentRaw()));
+				Emojis.parseCustomTags(message.getContentRaw()),
+				roleColor == null ? null : roleColor.getRGB() & 0xFFFFFF);
+	}
+
+	/** Null when the message is not a reply, or the original was deleted. */
+	private @Nullable ReplyQuote quoteOf(Message message) {
+		Message ref = message.getReferencedMessage();
+		if (ref == null) {
+			return null;
+		}
+		String label = !ref.getAttachments().isEmpty()
+				? (ref.getAttachments().get(0).isImage() ? "[image]" : "[file: " + ref.getAttachments().get(0).getFileName() + "]")
+				: !ref.getStickers().isEmpty() ? "[sticker: " + ref.getStickers().get(0).getName() + "]" : "[message]";
+		Webhook wh = webhook;
+		boolean fromMinecraft = wh != null && ref.getAuthor().getIdLong() == wh.getIdLong();
+		return ReplyQuote.of(ref.getAuthor().getEffectiveName(), ref.getContentStripped(), label, fromMinecraft,
+				cfg.maxInboundLength, cfg.maxInboundLines);
 	}
 
 	private static List<MediaPipeline.Candidate> mediaCandidates(Message m) {
@@ -269,7 +352,13 @@ public final class DiscordBridge {
 		}
 		Component fallback = ComponentRenderer.render(segments, cfg);
 		RichMessage rich = cfg.richMedia && BridgeNetworking.anyRich() ? RichMessage.from(in, cfg) : null;
-		server.execute(() -> BridgeNetworking.broadcast(server, fallback, rich));
+		ReplyQuote quote = quoteOf(message);
+		server.execute(() -> {
+			if (quote != null) {
+				BridgeNetworking.broadcastQuote(server, quote);
+			}
+			BridgeNetworking.broadcast(server, fallback, rich);
+		});
 	}
 
 	private final class Listener extends ListenerAdapter {
@@ -291,22 +380,11 @@ public final class DiscordBridge {
 				connected();
 				return;
 			}
-			ch.retrieveWebhooks().queue(list -> {
-				Webhook found = list.stream()
-						.filter(w -> WEBHOOK_NAME.equals(w.getName())
-								&& w.getOwnerAsUser() != null
-								&& w.getOwnerAsUser().getIdLong() == j.getSelfUser().getIdLong())
-						.findFirst().orElse(null);
-				if (found != null) {
-					webhook = found;
-					connected();
-				} else {
-					ch.createWebhook(WEBHOOK_NAME).queue(w -> {
-						webhook = w;
-						connected();
-					}, DiscordBridge.this::webhookFallback);
-				}
-			}, DiscordBridge.this::webhookFallback);
+			try {
+				findOrCreateWebhook(ch);
+			} catch (InsufficientPermissionException ex) {
+				webhookFallback(ex); // JDA throws this instead of calling the failure callback
+			}
 		}
 
 		@Override

@@ -40,4 +40,25 @@ class ComponentRendererTest {
 		assertEquals(out.getSiblings().get(0).getStyle().getColor().getValue(),
 				out.getSiblings().get(1).getStyle().getColor().getValue());
 	}
+
+	@Test
+	void nameColorOnlyTouchesName() {
+		BridgeConfig cfg = new BridgeConfig();
+		Component before = ComponentRenderer.render(InboundFormatter.format(new InboundMessage("Al", "al_u", "hi",
+				null, List.of(), List.of(), "https://discord.com/channels/1/2/3"), cfg), cfg);
+		Component after = ComponentRenderer.withNameColor(ComponentRenderer.withPrefix(before, "", 0xFF0000), 0xE67E22);
+		assertEquals("<Al>", after.getSiblings().get(1).getString());
+		Style style = after.getSiblings().get(1).getStyle();
+		assertEquals(0xE67E22, style.getColor().getValue());
+		assertEquals(before.getSiblings().get(1).getStyle().getHoverEvent(), style.getHoverEvent());
+		assertEquals(before.getSiblings().get(1).getStyle().getClickEvent(), style.getClickEvent());
+		assertNotNull(style.getClickEvent());
+		assertEquals(before.getSiblings().get(2), after.getSiblings().get(2));
+	}
+
+	@Test
+	void nameColorWithoutNameUnchanged() {
+		Component c = Component.literal("plain");
+		assertSame(c, ComponentRenderer.withNameColor(c, 0xFF0000));
+	}
 }

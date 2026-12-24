@@ -243,4 +243,28 @@ class ClientMediaConfigTest {
 		assertEquals(1, hosts.stream().filter("cdn.jsdelivr.net"::equals).count());
 		assertTrue(hosts.indexOf("example.com") < hosts.indexOf("cdn.jsdelivr.net"));
 	}
+
+	@Test
+	void replySoundDefaultsToXp() throws Exception {
+		Path f = dir.resolve("c.json");
+		Files.writeString(f, "{\"replySound\":\"BOGUS\"}");
+		assertEquals(ReplySound.XP, ClientMediaConfig.load(f).replySound());
+		Files.writeString(f, "{\"replySound\":\"DISCORD\"}");
+		assertEquals(ReplySound.DISCORD, ClientMediaConfig.load(f).replySound());
+		assertEquals(ReplySound.XP, new ClientMediaConfig().replySound());
+		assertEquals(ReplySound.DISCORD, ReplySound.XP.next());
+		assertEquals(ReplySound.XP, ReplySound.DISCORD.next());
+	}
+
+	@Test
+	void hiddenPrefixKeepsItsText() throws Exception {
+		Path f = dir.resolve("c.json");
+		Files.writeString(f, "{\"discordPrefix\":\"[DC]\"}");
+		ClientMediaConfig c = ClientMediaConfig.load(f);
+		assertTrue(c.showPrefix);
+		assertTrue(c.roleColors);
+		c.showPrefix = false;
+		assertEquals("", c.prefixText());
+		assertEquals("[DC]", c.copy().discordPrefix);
+	}
 }

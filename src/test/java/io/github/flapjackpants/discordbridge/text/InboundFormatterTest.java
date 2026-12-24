@@ -15,7 +15,7 @@ class InboundFormatterTest {
 
 	private static InboundMessage msg(String content, List<Emojis.CustomTag> tags) {
 		return new InboundMessage("Alice", "alice_u", content, null, List.of(), List.of(),
-				"https://discord.com/channels/1/2/3", null, List.of(), tags);
+				"https://discord.com/channels/1/2/3", null, List.of(), tags, null);
 	}
 
 	private static String joined(List<Segment> segments) {
@@ -38,11 +38,10 @@ class InboundFormatterTest {
 	}
 
 	@Test
-	void replyPrefix() {
+	void replyLeavesTheLineItself() {
 		List<Segment> s = InboundFormatter.format(msg("hi", "Bob", List.of(), List.of()), cfg);
-		assertEquals(List.of(Role.PREFIX, Role.REPLY, Role.NAME, Role.BODY), s.stream().map(Segment::role).toList());
-		assertEquals("↪ Bob ", s.get(1).text());
-		assertEquals(" hi", s.get(3).text());
+		assertEquals(List.of(Role.PREFIX, Role.NAME, Role.BODY), s.stream().map(Segment::role).toList());
+		assertEquals(" hi", s.get(2).text());
 	}
 
 	@Test
@@ -81,8 +80,7 @@ class InboundFormatterTest {
 	void stripsLegacyFromNames() {
 		InboundMessage m = new InboundMessage("§cAl", "u", "hi", "§aBo", List.of(), List.of(), "j");
 		List<Segment> s = InboundFormatter.format(m, cfg);
-		assertEquals("<Al>", s.get(2).text());
-		assertEquals("↪ Bo ", s.get(1).text());
+		assertEquals("<Al>", s.get(1).text());
 	}
 
 	@Test

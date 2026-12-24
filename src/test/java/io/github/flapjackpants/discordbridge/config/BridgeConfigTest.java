@@ -66,6 +66,9 @@ class BridgeConfigTest {
 		assertEquals(3, c.maxInboundLines);
 		assertTrue(c.setByKey("relayDeaths", "false"));
 		assertFalse(c.relayDeaths);
+		assertTrue(c.relayAdvancements);
+		assertTrue(c.setByKey("relayAdvancements", "false"));
+		assertFalse(c.relayAdvancements);
 		assertTrue(c.setByKey("channelId", "123"));
 	}
 
@@ -131,5 +134,19 @@ class BridgeConfigTest {
 		assertFalse(c.setByKey("mediaMaxItems", "5"));
 		assertFalse(c.setByKey("richMedia", "maybe"));
 		assertTrue(BridgeConfig.settableKeys().contains("richMedia"));
+	}
+
+	@Test
+	void serverName() {
+		BridgeConfig c = new BridgeConfig();
+		assertEquals("Minecraft Server", c.effectiveServerName());
+		assertTrue(c.setByKey("serverName", " Cool SMP "));
+		assertEquals("Cool SMP", c.effectiveServerName());
+		assertFalse(c.setByKey("serverName", "My Discord SMP"));
+		assertEquals("Cool SMP", c.serverName);
+		c.serverName = "My Discord SMP";
+		assertEquals("Minecraft Server", c.effectiveServerName());
+		c.serverName = null;
+		assertEquals("Minecraft Server", c.effectiveServerName());
 	}
 }
