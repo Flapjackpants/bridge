@@ -43,8 +43,8 @@ public final class ClientSettingsScreen extends Screen {
 
 		LinearLayout colorRow = grid.addChild(LinearLayout.horizontal().spacing(4));
 		Component colorLabel = Component.translatable("discordbridge.config.color");
-		colorRow.addChild(new StringWidget(60, 20, colorLabel, this.font));
-		EditBox colorBox = colorRow.addChild(new EditBox(this.font, 86, 20, colorLabel));
+		colorRow.addChild(new StringWidget(70, 20, colorLabel, this.font));
+		EditBox colorBox = colorRow.addChild(new EditBox(this.font, 76, 20, colorLabel));
 		colorBox.setMaxLength(7);
 		colorBox.setHint(Component.translatable("discordbridge.config.color.hint"));
 		colorBox.setValue(working.discordColor == null ? "" : working.discordColor);
