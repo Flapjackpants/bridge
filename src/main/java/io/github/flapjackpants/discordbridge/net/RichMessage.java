@@ -20,10 +20,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Wire format is documented in the Spec 2 handoff; v2 appends one linkUrl string per media entry after the media list.
  * v3 appends an emoji count, then text/url/animated per emoji.
+ * v4 appends the author's role color as an int, {@link #NO_COLOR} for none.
  */
 public record RichMessage(String authorDisplayName, String authorUsername, @Nullable String avatarUrl,
 		String content, @Nullable String replyToName, String jumpUrl,
-		List<String> stickerNames, List<MediaRef> media, List<EmojiRef> emojis) {
+		List<String> stickerNames, List<MediaRef> media, List<EmojiRef> emojis,
+		@Nullable Integer authorColor) {
+	private static final int NO_COLOR = -1;
 	private static final int MAX_NAME = 256;
 	private static final int MAX_URL = 2048;
 	private static final int MAX_CONTENT = 4096;
@@ -52,7 +55,8 @@ public record RichMessage(String authorDisplayName, String authorUsername, @Null
 				InboundFormatter.bodyPieces(m, cfg).stream()
 						.map(Emojis.Piece::emoji)
 						.filter(Objects::nonNull)
-						.toList());
+						.toList(),
+				m.authorColor());
 	}
 
 	private static void encode(ByteBuf buf, RichMessage v) {
@@ -91,6 +95,7 @@ public record RichMessage(String authorDisplayName, String authorUsername, @Null
 			writeStr(buf, e.url(), MAX_URL);
 			buf.writeBoolean(e.animated());
 		}
+		buf.writeInt(v.authorColor == null ? NO_COLOR : v.authorColor);
 	}
 
 	private static RichMessage decode(ByteBuf buf) {
@@ -155,9 +160,14 @@ public record RichMessage(String authorDisplayName, String authorUsername, @Null
 			}
 			emojis = List.copyOf(decoded);
 		}
+		Integer color = null;
+		if (buf.isReadable()) {
+			int rgb = buf.readInt();
+			color = rgb < 0 || rgb > 0xFFFFFF ? null : rgb;
+		}
 		return new RichMessage(display == null ? "" : display, username == null ? "" : username, avatar,
 				content == null ? "" : content, replyTo, jump == null ? "" : jump,
-				List.copyOf(stickers), List.copyOf(media), emojis);
+				List.copyOf(stickers), List.copyOf(media), emojis, color);
 	}
 
 	private static void writeStr(ByteBuf buf, @Nullable String s, int max) {

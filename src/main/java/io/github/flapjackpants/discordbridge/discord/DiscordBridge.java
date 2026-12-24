@@ -12,6 +12,7 @@ import io.github.flapjackpants.discordbridge.text.InboundFormatter;
 import io.github.flapjackpants.discordbridge.text.InboundMessage;
 import io.github.flapjackpants.discordbridge.text.Segment;
 import io.github.flapjackpants.discordbridge.text.TextSanitizer;
+import java.awt.Color;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -254,13 +255,15 @@ public final class DiscordBridge {
 		ImageProxy avatar = message.getMember() != null
 				? message.getMember().getEffectiveAvatar()
 				: author.getEffectiveAvatar();
+		Color roleColor = message.getMember() == null ? null : message.getMember().getColors().getPrimary();
 		MediaPipeline.Policy policy = MediaPipeline.Policy.from(cfg);
 		String avatarUrl = avatar.getUrl(64);
 		return new InboundMessage(displayName, author.getName(), message.getContentDisplay(), replyTo,
 				attachments, stickers, message.getJumpUrl(),
 				policy.allows(avatarUrl) ? avatarUrl : null,
 				MediaPipeline.process(mediaCandidates(message), policy),
-				Emojis.parseCustomTags(message.getContentRaw()));
+				Emojis.parseCustomTags(message.getContentRaw()),
+				roleColor == null ? null : roleColor.getRGB() & 0xFFFFFF);
 	}
 
 	private static List<MediaPipeline.Candidate> mediaCandidates(Message m) {

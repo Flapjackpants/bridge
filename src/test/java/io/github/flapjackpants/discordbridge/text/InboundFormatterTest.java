@@ -15,7 +15,7 @@ class InboundFormatterTest {
 
 	private static InboundMessage msg(String content, List<Emojis.CustomTag> tags) {
 		return new InboundMessage("Alice", "alice_u", content, null, List.of(), List.of(),
-				"https://discord.com/channels/1/2/3", null, List.of(), tags);
+				"https://discord.com/channels/1/2/3", null, List.of(), tags, null);
 	}
 
 	private static String joined(List<Segment> segments) {

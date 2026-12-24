@@ -5,6 +5,7 @@ import io.github.flapjackpants.discordbridge.client.media.ClientMediaManager;
 import io.github.flapjackpants.discordbridge.config.ClientMediaConfig;
 import io.github.flapjackpants.discordbridge.net.BridgeProtocol;
 import io.github.flapjackpants.discordbridge.net.HelloPayload;
+import io.github.flapjackpants.discordbridge.net.RichMessage;
 import io.github.flapjackpants.discordbridge.net.RichMessagePayload;
 import io.github.flapjackpants.discordbridge.text.ComponentRenderer;
 import net.fabricmc.api.ClientModInitializer;
@@ -31,7 +32,11 @@ public final class DiscordBridgeClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(RichMessagePayload.TYPE, (payload, ctx) -> {
 			ClientMediaConfig cfg = ClientSettings.get();
 			Component shown = ComponentRenderer.withPrefix(payload.fallback(), cfg.prefixText(), cfg.prefixRgb());
-			ChatMedia.register(shown, payload.message().media(), payload.message().emojis());
+			RichMessage message = payload.message();
+			if (cfg.roleColors && message.authorColor() != null) {
+				shown = ComponentRenderer.withNameColor(shown, message.replyToName() != null, message.authorColor());
+			}
+			ChatMedia.register(shown, message.media(), message.emojis());
 			ctx.client().gui.chatListener().handleSystemMessage(shown, false);
 		});
 

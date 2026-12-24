@@ -243,4 +243,16 @@ class ClientMediaConfigTest {
 		assertEquals(1, hosts.stream().filter("cdn.jsdelivr.net"::equals).count());
 		assertTrue(hosts.indexOf("example.com") < hosts.indexOf("cdn.jsdelivr.net"));
 	}
+
+	@Test
+	void hiddenPrefixKeepsItsText() throws Exception {
+		Path f = dir.resolve("c.json");
+		Files.writeString(f, "{\"discordPrefix\":\"[DC]\"}");
+		ClientMediaConfig c = ClientMediaConfig.load(f);
+		assertTrue(c.showPrefix);
+		assertTrue(c.roleColors);
+		c.showPrefix = false;
+		assertEquals("", c.prefixText());
+		assertEquals("[DC]", c.copy().discordPrefix);
+	}
 }

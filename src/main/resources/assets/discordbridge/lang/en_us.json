@@ -3,6 +3,8 @@
 	"discordbridge.config.prefix": "Prefix",
 	"discordbridge.config.color": "Prefix color",
 	"discordbridge.config.color.hint": "#RRGGBB",
+	"discordbridge.config.showPrefix": "Show prefix",
+	"discordbridge.config.roleColors": "Role colors",
 	"discordbridge.config.mode": "Media",
 	"discordbridge.config.mode.off": "Off",
 	"discordbridge.config.mode.static": "Static",

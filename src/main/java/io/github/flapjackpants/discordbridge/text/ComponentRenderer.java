@@ -39,6 +39,20 @@ public final class ComponentRenderer {
 		return root;
 	}
 
+	/** Recolors the author name of a {@link #render}ed message; hover and click stay. */
+	public static Component withNameColor(Component rendered, boolean isReply, int rgb) {
+		int nameIndex = isReply ? 2 : 1; // after the prefix and the reply marker, see InboundFormatter.format
+		List<Component> kids = rendered.getSiblings();
+		if (kids.size() <= nameIndex) {
+			return rendered;
+		}
+		MutableComponent out = rendered.plainCopy().setStyle(rendered.getStyle());
+		for (int i = 0; i < kids.size(); i++) {
+			out.append(i == nameIndex ? kids.get(i).copy().withColor(rgb) : kids.get(i));
+		}
+		return out;
+	}
+
 	public static Component withPrefix(Component rendered, String prefix, int rgb) {
 		try {
 			List<Component> kids = rendered.getSiblings();
