@@ -21,9 +21,15 @@ class ReplyQuoteTest {
 	@Test
 	void longTextIsCutButHoverKeepsIt() {
 		ReplyQuote q = quote("a".repeat(100));
-		assertEquals("a".repeat(39) + "…", q.text());
+		assertEquals("a".repeat(44) + "…", q.text());
 		HoverEvent hover = q.render(false).getSiblings().get(1).getStyle().getHoverEvent();
 		assertEquals("a".repeat(100), ((HoverEvent.ShowText) hover).value().getString());
+	}
+
+	@Test
+	void longNamesLeaveLessRoomForText() {
+		assertEquals(32, ReplyQuote.of("Minecraft Server", "a".repeat(100), "", false, 512, 5).text().length());
+		assertEquals(16, ReplyQuote.of("n".repeat(80), "a".repeat(100), "", false, 512, 5).text().length());
 	}
 
 	@Test

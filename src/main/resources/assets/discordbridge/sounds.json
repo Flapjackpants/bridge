@@ -1,0 +1,7 @@
+{
+	"reply_ping": {
+		"sounds": [
+			"discordbridge:reply_ping"
+		]
+	}
+}

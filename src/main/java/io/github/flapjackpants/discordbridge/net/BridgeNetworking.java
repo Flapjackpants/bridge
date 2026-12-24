@@ -63,7 +63,12 @@ public final class BridgeNetworking {
 		ServerPlayer target = quote.fromMinecraft() ? server.getPlayerList().getPlayerByName(quote.author()) : null;
 		Component plain = quote.render(false);
 		server.getPlayerList().broadcastSystemMessage(plain, p -> p == target ? quote.render(true) : plain, false);
-		if (target != null) {
+		if (target == null) {
+			return;
+		}
+		if (ServerPlayNetworking.canSend(target, ReplyPingPayload.TYPE)) {
+			ServerPlayNetworking.send(target, new ReplyPingPayload()); // the client plays the sound its player chose
+		} else {
 			target.connection.send(new ClientboundSoundEntityPacket(
 					BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EXPERIENCE_ORB_PICKUP),
 					SoundSource.PLAYERS, target, 0.5f, 1.0f, target.getRandom().nextLong()));

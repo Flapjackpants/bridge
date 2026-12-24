@@ -12,15 +12,18 @@ import net.minecraft.network.chat.HoverEvent;
  * @param fromMinecraft the answered message was sent by the Minecraft player named {@code author}
  */
 public record ReplyQuote(String author, String text, String fullText, boolean fromMinecraft) {
-	private static final int MAX_LENGTH = 40; // about one chat line at the default width
+	private static final int LINE_LENGTH = 48; // author and text; about one chat line at the default width
+	private static final int MIN_TEXT = 16; // for very long author names, which may wrap
 
 	/** {@code strippedContent} is the message without markdown; {@code attachmentLabel} stands in when it is blank. */
 	public static ReplyQuote of(String author, String strippedContent, String attachmentLabel, boolean fromMinecraft,
 			int maxLength, int maxLines) {
 		String source = strippedContent.isBlank() ? attachmentLabel : strippedContent;
 		String plain = source.replaceAll("\\\\([\\p{Punct}])", "$1"); // Discord hides the backslash of an escape
-		return new ReplyQuote(TextSanitizer.stripLegacyFormatting(author),
-				TextSanitizer.forMinecraft(plain.replaceAll("\\s+", " "), MAX_LENGTH, 1),
+		String name = TextSanitizer.stripLegacyFormatting(author);
+		return new ReplyQuote(name,
+				TextSanitizer.forMinecraft(plain.replaceAll("\\s+", " "),
+						Math.max(LINE_LENGTH - name.length(), MIN_TEXT), 1),
 				TextSanitizer.forMinecraft(plain, maxLength, maxLines), fromMinecraft);
 	}
 

@@ -32,6 +32,7 @@ public final class ClientMediaConfig {
 	public String discordPrefix = DEFAULT_DISCORD_PREFIX; // shown before Discord messages; blank hides it
 	public boolean showPrefix = true;             // false hides discordPrefix without losing it
 	public boolean roleColors = true;             // author names use their Discord role color
+	public ReplySound replySound = ReplySound.XP; // played when someone on Discord replies to this player
 	public String discordColor = DEFAULT_DISCORD_COLOR;   // #RRGGBB; invalid falls back to default
 	public List<String> allowedHosts = new ArrayList<>(BridgeConfig.DEFAULT_MEDIA_HOSTS);
 	public int maxDownloadBytes = 8 * 1024 * 1024; // clamp 64 KiB .. 32 MiB
@@ -142,6 +143,10 @@ public final class ClientMediaConfig {
 
 	public int prefixRgb() {
 		return BridgeConfig.parseHexColor(discordColor, 0x5865F2);
+	}
+
+	public ReplySound replySound() {
+		return replySound == null ? ReplySound.XP : replySound;
 	}
 
 	public MediaMode mode() {

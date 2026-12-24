@@ -19,5 +19,6 @@ public final class BridgeProtocol {
 		PayloadTypeRegistry.serverboundPlay().register(HelloPayload.TYPE, HelloPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HelloPayload.TYPE, HelloPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RichMessagePayload.TYPE, RichMessagePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ReplyPingPayload.TYPE, ReplyPingPayload.CODEC);
 	}
 }

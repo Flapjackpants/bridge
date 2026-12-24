@@ -90,6 +90,11 @@ public final class ClientSettingsScreen extends Screen {
 			b.setMessage(toggleLabel("discordbridge.config.showInChatOverlay", working.showInChatOverlay));
 		}).width(COLUMN_WIDTH).build());
 
+		grid.addChild(Button.builder(replySoundLabel(), b -> {
+			working.replySound = working.replySound().next();
+			b.setMessage(replySoundLabel());
+		}).width(COLUMN_WIDTH).build());
+
 		layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(200).build());
 		layout.visitWidgets(this::addRenderableWidget);
 		repositionElements();
@@ -116,6 +121,12 @@ public final class ClientSettingsScreen extends Screen {
 	private Component modeLabel() {
 		return CommonComponents.optionNameValue(Component.translatable("discordbridge.config.mode"),
 				Component.translatable("discordbridge.config.mode." + working.mode().name().toLowerCase(Locale.ROOT)));
+	}
+
+	private Component replySoundLabel() {
+		return CommonComponents.optionNameValue(Component.translatable("discordbridge.config.replySound"),
+				Component.translatable("discordbridge.config.replySound."
+						+ working.replySound().name().toLowerCase(Locale.ROOT)));
 	}
 
 	private static Component toggleLabel(String key, boolean value) {

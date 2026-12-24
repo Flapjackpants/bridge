@@ -9,14 +9,13 @@ import io.github.flapjackpants.discordbridge.text.InboundFormatter;
 import io.github.flapjackpants.discordbridge.text.InboundMessage;
 import io.github.flapjackpants.discordbridge.text.ReplyQuote;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonAlgorithm;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.sounds.SoundEvents;
 
 /**
  * Plays Discord messages into a real client and compares screenshots with src/gametest/resources/templates.
@@ -25,6 +24,8 @@ import net.minecraft.sounds.SoundEvents;
 public final class ChatAppearanceTest implements FabricClientGameTest {
 	/** Absorbs off-by-one blur rounding; the default (0.005) would miss a recolored name or a cut-off label. */
 	private static final float MAX_DIFFERENCE = 0.00005f;
+	private static final String XP_SOUND = "minecraft:entity.experience_orb.pickup";
+	private static final String DISCORD_SOUND = "discordbridge:reply_ping";
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -32,30 +33,38 @@ public final class ChatAppearanceTest implements FabricClientGameTest {
 		context.runOnClient(mc -> mc.options.textBackgroundOpacity().set(1.0)); // keeps the world out of the picture
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			context.waitFor(mc -> BridgeNetworking.anyRich());
-			AtomicInteger pings = new AtomicInteger();
+			List<String> pings = new CopyOnWriteArrayList<>();
 			context.runOnClient(mc -> mc.getSoundManager().addListener((sound, events, range) -> {
-				if (sound.getIdentifier().equals(SoundEvents.EXPERIENCE_ORB_PICKUP.location())) {
-					pings.incrementAndGet();
+				String id = sound.getIdentifier().toString();
+				if (id.equals(XP_SOUND) || id.equals(DISCORD_SOUND)) {
+					pings.add(id);
 				}
 			}));
 			sendAll(world);
 			assertChat(context, "chat-role-colors-and-prefix");
 
-			if (pings.get() != 1) { // only the reply to this player pings
-				throw new AssertionError("Expected 1 reply ping, heard " + pings.get());
-			}
+			assertPings(pings, XP_SOUND);
 
 			context.getInput().lookAt(0, 90); // plain grass behind the menu; the sky changes between runs
 			context.setScreen(() -> new ClientSettingsScreen(null));
 			context.waitTicks(5);
-			assertRegion(context, "settings-screen", 14, 124, 612, 234);
+			assertRegion(context, "settings-screen", 14, 112, 612, 300);
 			// these fail unless the button exists and shows exactly this state
 			context.clickScreenButton("Role colors: ON");
 			context.clickScreenButton("Show prefix: ON");
+			context.clickScreenButton("Reply sound: XP");
 			context.clickScreenButton("gui.done");
 
 			sendAll(world);
 			assertChat(context, "chat-plain");
+			assertPings(pings, XP_SOUND, DISCORD_SOUND);
+		}
+	}
+
+	/** Each round has one reply to this player, so it adds exactly one sound. */
+	private static void assertPings(List<String> heard, String... expected) {
+		if (!heard.equals(List.of(expected))) {
+			throw new AssertionError("Expected reply sounds " + List.of(expected) + ", heard " + heard);
 		}
 	}
 
@@ -76,7 +85,7 @@ public final class ChatAppearanceTest implements FabricClientGameTest {
 		world.getServer().runOnServer(server -> {
 			String player = server.getPlayerList().getPlayers().getFirst().getPlainTextName();
 			send(server, null, "Role", 0xE67E22);
-			send(server, ReplyQuote.of("Bob", "What is that achievement", "", false, 512, 5), "Role", 0xE67E22);
+			send(server, ReplyQuote.of("Minecraft Server", "Steve has made the advancement [Stone Age]", "", false, 512, 5), "Role", 0xE67E22);
 			send(server, ReplyQuote.of(player, "a message that is too long to show on a single line", "", true, 512, 5),
 					"Role", 0xE67E22);
 			send(server, null, "NoRole", null);
