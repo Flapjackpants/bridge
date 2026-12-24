@@ -132,4 +132,18 @@ class BridgeConfigTest {
 		assertFalse(c.setByKey("richMedia", "maybe"));
 		assertTrue(BridgeConfig.settableKeys().contains("richMedia"));
 	}
+
+	@Test
+	void serverName() {
+		BridgeConfig c = new BridgeConfig();
+		assertEquals("Minecraft Server", c.effectiveServerName());
+		assertTrue(c.setByKey("serverName", " Cool SMP "));
+		assertEquals("Cool SMP", c.effectiveServerName());
+		assertFalse(c.setByKey("serverName", "My Discord SMP"));
+		assertEquals("Cool SMP", c.serverName);
+		c.serverName = "My Discord SMP";
+		assertEquals("Minecraft Server", c.effectiveServerName());
+		c.serverName = null;
+		assertEquals("Minecraft Server", c.effectiveServerName());
+	}
 }

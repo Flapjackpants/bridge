@@ -44,7 +44,7 @@ File: `config/discordbridge-server.json`. The token can instead come from the en
 | `token` | `""` | Bot token. Never share it. |
 | `channelId` | `""` | Numeric ID of the bridged channel. |
 | `enableInSingleplayer` | `false` | Run the bridge in singleplayer worlds. |
-| `useWebhook` | `true` | Send chat through a webhook named `DiscordBridge`. |
+| `useWebhook` | `true` | Send chat through a webhook named `Minecraft Bridge`. |
 | `avatarUrlTemplate` | `https://mc-heads.net/avatar/{uuid}/64` | Avatar URL; `{uuid}` and `{name}` are replaced. |
 | `discordPrefix` | `[Discord] ` | Prefix on Discord messages shown to vanilla clients (modded clients use their own setting). |
 | `prefixColor` | `#5865F2` | Prefix color. |

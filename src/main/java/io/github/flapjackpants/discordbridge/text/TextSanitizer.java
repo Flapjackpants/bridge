@@ -1,5 +1,6 @@
 package io.github.flapjackpants.discordbridge.text;
 
+import java.util.Locale;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 
 public final class TextSanitizer {
@@ -62,6 +63,15 @@ public final class TextSanitizer {
 			s = String.join("\n", java.util.Arrays.copyOf(lines, maxLines)) + ELLIPSIS;
 		}
 		return truncate(s, maxLen).trim();
+	}
+
+	/** Discord refuses webhook names and username overrides that break these rules (USERNAME_INVALID_CONTAINS). */
+	public static boolean isWebhookNameAllowed(String name) {
+		if (name == null || name.isBlank() || name.length() > 80) {
+			return false;
+		}
+		String lower = name.toLowerCase(Locale.ROOT);
+		return !lower.contains("discord") && !lower.contains("clyde");
 	}
 
 	private static String truncate(String s, int limit) {

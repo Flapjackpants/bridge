@@ -69,6 +69,17 @@ class TextSanitizerTest {
 	}
 
 	@Test
+	void webhookNames() {
+		assertTrue(TextSanitizer.isWebhookNameAllowed("Minecraft Server"));
+		assertTrue(TextSanitizer.isWebhookNameAllowed("a".repeat(80)));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("a".repeat(81)));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("xDisCordx"));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("Clyde1"));
+		assertFalse(TextSanitizer.isWebhookNameAllowed("  "));
+		assertFalse(TextSanitizer.isWebhookNameAllowed(null));
+	}
+
+	@Test
 	void forMinecraftStripsLegacy() {
 		assertEquals("hello", TextSanitizer.forMinecraft("§4hello", 100, 5));
 	}

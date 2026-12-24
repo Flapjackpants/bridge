@@ -3,6 +3,7 @@ package io.github.flapjackpants.discordbridge.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import io.github.flapjackpants.discordbridge.text.TextSanitizer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,17 +22,19 @@ public final class BridgeConfig {
 	public static final List<String> DEFAULT_MEDIA_HOSTS = List.of(
 			"cdn.discordapp.com", "media.discordapp.net", "*.discordapp.net", "media.tenor.com", "*.tenor.com",
 			"*.giphy.com", "i.imgur.com", "*.klipy.com");
+	public static final String DEFAULT_SERVER_NAME = "Minecraft Server";
 	private static final List<String> SETTABLE_KEYS = List.of(
 			"discordPrefix", "prefixColor", "nameColor", "messageColor",
 			"relayJoinLeave", "relayDeaths", "relayServerStatus", "useWebhook",
 			"enableInSingleplayer", "maxInboundLength", "maxInboundLines", "richMedia",
-			"avatarUrlTemplate", "channelId");
+			"avatarUrlTemplate", "serverName", "channelId");
 
 	public String token = "";                 // overridden by env DISCORDBRIDGE_TOKEN when non-blank
 	public String channelId = "";             // numeric snowflake as string
 	public boolean enableInSingleplayer = false;
 	public boolean useWebhook = true;
 	public String avatarUrlTemplate = "https://mc-heads.net/avatar/{uuid}/64"; // {uuid} and {name} placeholders
+	public String serverName = DEFAULT_SERVER_NAME; // author name of server events; the picture is server-icon.png
 	public String discordPrefix = "[Discord] ";
 	public String prefixColor = "#5865F2";
 	public String nameColor = "#7289DA";
@@ -95,6 +98,11 @@ public final class BridgeConfig {
 		return token == null ? "" : token.trim();
 	}
 
+	/** Falls back to the default when a hand-edited name is one Discord would refuse. */
+	public String effectiveServerName() {
+		return TextSanitizer.isWebhookNameAllowed(serverName) ? serverName.strip() : DEFAULT_SERVER_NAME;
+	}
+
 	public OptionalLong channelIdLong() {
 		if (channelId == null) {
 			return OptionalLong.empty();
@@ -137,6 +145,12 @@ public final class BridgeConfig {
 		switch (key) {
 			case "discordPrefix" -> discordPrefix = value;
 			case "avatarUrlTemplate" -> avatarUrlTemplate = value;
+			case "serverName" -> {
+				if (!TextSanitizer.isWebhookNameAllowed(value)) {
+					return false;
+				}
+				serverName = value.strip();
+			}
 			case "prefixColor", "nameColor", "messageColor" -> {
 				if (parseHexColor(value, -1) < 0) {
 					return false;

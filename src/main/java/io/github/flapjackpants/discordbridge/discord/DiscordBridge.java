@@ -12,6 +12,9 @@ import io.github.flapjackpants.discordbridge.text.InboundFormatter;
 import io.github.flapjackpants.discordbridge.text.InboundMessage;
 import io.github.flapjackpants.discordbridge.text.Segment;
 import io.github.flapjackpants.discordbridge.text.TextSanitizer;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.ArrayList;
@@ -24,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.EmbedType;
+import net.dv8tion.jda.api.entities.Icon;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.User;
@@ -34,6 +38,7 @@ import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.events.session.SessionDisconnectEvent;
 import net.dv8tion.jda.api.events.session.SessionResumeEvent;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.exceptions.InvalidTokenException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -48,7 +53,8 @@ import org.slf4j.LoggerFactory;
 
 public final class DiscordBridge {
 	private static final Logger LOG = LoggerFactory.getLogger("discordbridge");
-	private static final String WEBHOOK_NAME = "DiscordBridge";
+	/** Identifies our webhook across restarts; Discord refuses names containing "discord". */
+	private static final String WEBHOOK_NAME = "Minecraft Bridge";
 	private static final long EMBED_WAIT_MS = 1500;
 	// Discord can take seconds to unfurl a large media link (a 4.6 MB GIF took ~2.6 s); update events end the wait early
 	private static final long MEDIA_EMBED_WAIT_MS = 8000;
@@ -168,8 +174,46 @@ public final class DiscordBridge {
 	}
 
 	private void webhookFallback(Throwable err) {
-		LOG.warn("Missing Manage Webhooks permission; falling back to bot messages ({})", err.getMessage());
+		LOG.warn("Cannot use a webhook; falling back to bot messages: {}", err.getMessage());
 		webhook = null;
+		connected();
+		lastError = "Webhook unavailable: " + err.getMessage();
+	}
+
+	private void findOrCreateWebhook(TextChannel ch) {
+		long self = ch.getJDA().getSelfUser().getIdLong();
+		ch.retrieveWebhooks().queue(list -> {
+			Webhook found = list.stream()
+					.filter(w -> WEBHOOK_NAME.equals(w.getName())
+							&& w.getOwnerAsUser() != null
+							&& w.getOwnerAsUser().getIdLong() == self)
+					.findFirst().orElse(null);
+			if (found != null) {
+				useWebhook(found);
+			} else {
+				ch.createWebhook(WEBHOOK_NAME).queue(this::useWebhook, this::webhookFallback);
+			}
+		}, this::webhookFallback);
+	}
+
+	/** Uploads server-icon.png as the webhook's own avatar, which server events show, then goes live. */
+	private void useWebhook(Webhook w) {
+		webhook = w;
+		Path icon = server.getFile("server-icon.png");
+		if (!Files.isRegularFile(icon)) {
+			connected();
+			return;
+		}
+		try {
+			w.getManager().setAvatar(Icon.from(Files.readAllBytes(icon), Icon.IconType.PNG))
+					.queue(ok -> connected(), this::iconFailed);
+		} catch (IOException | RuntimeException e) {
+			iconFailed(e);
+		}
+	}
+
+	private void iconFailed(Throwable err) {
+		LOG.warn("Could not set server-icon.png as the webhook avatar: {}", err.getMessage());
 		connected();
 	}
 
@@ -179,7 +223,8 @@ public final class DiscordBridge {
 			return;
 		}
 		Webhook wh = webhook;
-		if (o.authorName() == null || wh == null) {
+		String name = o.authorName() == null ? cfg.effectiveServerName() : o.authorName();
+		if (wh == null || !TextSanitizer.isWebhookNameAllowed(name)) {
 			String text = o.authorName() == null
 					? o.content()
 					: "**" + MarkdownSanitizer.escape(o.authorName()) + "**: " + o.content();
@@ -188,7 +233,7 @@ public final class DiscordBridge {
 					.queue(null, err -> LOG.warn("Failed to send Discord message: {}", err.getMessage()));
 		} else {
 			wh.sendMessage(o.content())
-					.setUsername(o.authorName())
+					.setUsername(name)
 					.setAvatarUrl(o.avatarUrl())
 					.setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
 					.queue(null, err -> LOG.warn("Failed to send Discord webhook message: {}", err.getMessage()));
@@ -291,22 +336,11 @@ public final class DiscordBridge {
 				connected();
 				return;
 			}
-			ch.retrieveWebhooks().queue(list -> {
-				Webhook found = list.stream()
-						.filter(w -> WEBHOOK_NAME.equals(w.getName())
-								&& w.getOwnerAsUser() != null
-								&& w.getOwnerAsUser().getIdLong() == j.getSelfUser().getIdLong())
-						.findFirst().orElse(null);
-				if (found != null) {
-					webhook = found;
-					connected();
-				} else {
-					ch.createWebhook(WEBHOOK_NAME).queue(w -> {
-						webhook = w;
-						connected();
-					}, DiscordBridge.this::webhookFallback);
-				}
-			}, DiscordBridge.this::webhookFallback);
+			try {
+				findOrCreateWebhook(ch);
+			} catch (InsufficientPermissionException ex) {
+				webhookFallback(ex); // JDA throws this instead of calling the failure callback
+			}
 		}
 
 		@Override
