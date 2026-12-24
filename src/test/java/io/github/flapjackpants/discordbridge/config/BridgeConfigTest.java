@@ -66,6 +66,9 @@ class BridgeConfigTest {
 		assertEquals(3, c.maxInboundLines);
 		assertTrue(c.setByKey("relayDeaths", "false"));
 		assertFalse(c.relayDeaths);
+		assertTrue(c.relayAdvancements);
+		assertTrue(c.setByKey("relayAdvancements", "false"));
+		assertFalse(c.relayAdvancements);
 		assertTrue(c.setByKey("channelId", "123"));
 	}
 

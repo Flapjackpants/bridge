@@ -5,6 +5,7 @@ import io.github.flapjackpants.discordbridge.config.BridgeConfig;
 import io.github.flapjackpants.discordbridge.discord.DiscordBridge;
 import io.github.flapjackpants.discordbridge.net.BridgeNetworking;
 import io.github.flapjackpants.discordbridge.net.BridgeProtocol;
+import io.github.flapjackpants.discordbridge.text.Advancements;
 import io.github.flapjackpants.discordbridge.text.Emphasis;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -134,7 +135,7 @@ public final class DiscordBridgeMod implements ModInitializer {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
 			DiscordBridge b = bridge;
 			if (b != null && config.relayJoinLeave) {
-				b.sendEvent(handler.getPlayer().getName().getString() + " joined", Emphasis.ITALIC);
+				b.sendEvent(handler.getPlayer().getName().getString() + " joined the game", Emphasis.BOLD);
 			}
 		});
 
@@ -142,14 +143,22 @@ public final class DiscordBridgeMod implements ModInitializer {
 			BridgeNetworking.forget(handler.getPlayer().getUUID());
 			DiscordBridge b = bridge;
 			if (b != null && config.relayJoinLeave) {
-				b.sendEvent(handler.getPlayer().getName().getString() + " left", Emphasis.ITALIC);
+				b.sendEvent(handler.getPlayer().getName().getString() + " left the game", Emphasis.BOLD);
 			}
 		});
 
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			DiscordBridge b = bridge;
 			if (b != null && config.relayDeaths && entity instanceof ServerPlayer p) {
-				b.sendEvent(source.getLocalizedDeathMessage(p).getString(), Emphasis.ITALIC);
+				b.sendEvent(source.getLocalizedDeathMessage(p).getString(), Emphasis.BOLD);
+			}
+		});
+
+		ServerMessageEvents.GAME_MESSAGE.register((s, message, overlay) -> {
+			DiscordBridge b = bridge;
+			if (b != null && config.relayAdvancements && Advancements.isAnnouncement(message)) {
+				b.sendEvent(message.getString(), Emphasis.BOLD);
+				b.sendEvent(Advancements.description(message), Emphasis.ITALIC); // blank is skipped
 			}
 		});
 

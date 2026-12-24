@@ -25,7 +25,7 @@ public final class BridgeConfig {
 	public static final String DEFAULT_SERVER_NAME = "Minecraft Server";
 	private static final List<String> SETTABLE_KEYS = List.of(
 			"discordPrefix", "prefixColor", "nameColor", "messageColor",
-			"relayJoinLeave", "relayDeaths", "relayServerStatus", "useWebhook",
+			"relayJoinLeave", "relayDeaths", "relayAdvancements", "relayServerStatus", "useWebhook",
 			"enableInSingleplayer", "maxInboundLength", "maxInboundLines", "richMedia",
 			"avatarUrlTemplate", "serverName", "channelId");
 
@@ -41,6 +41,7 @@ public final class BridgeConfig {
 	public String messageColor = "#FFFFFF";
 	public boolean relayJoinLeave = true;
 	public boolean relayDeaths = true;
+	public boolean relayAdvancements = true;
 	public boolean relayServerStatus = true;
 	public int maxInboundLength = 512;        // chars, after sanitizing
 	public int maxInboundLines = 5;
@@ -162,8 +163,8 @@ public final class BridgeConfig {
 					default -> messageColor = norm;
 				}
 			}
-			case "relayJoinLeave", "relayDeaths", "relayServerStatus", "useWebhook", "enableInSingleplayer",
-					"richMedia" -> {
+			case "relayJoinLeave", "relayDeaths", "relayAdvancements", "relayServerStatus", "useWebhook",
+					"enableInSingleplayer", "richMedia" -> {
 				Boolean b = parseBool(value);
 				if (b == null) {
 					return false;
@@ -171,6 +172,7 @@ public final class BridgeConfig {
 				switch (key) {
 					case "relayJoinLeave" -> relayJoinLeave = b;
 					case "relayDeaths" -> relayDeaths = b;
+					case "relayAdvancements" -> relayAdvancements = b;
 					case "relayServerStatus" -> relayServerStatus = b;
 					case "useWebhook" -> useWebhook = b;
 					case "enableInSingleplayer" -> enableInSingleplayer = b;

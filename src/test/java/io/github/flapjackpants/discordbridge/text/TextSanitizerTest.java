@@ -35,6 +35,11 @@ class TextSanitizerTest {
 	}
 
 	@Test
+	void eventBold() {
+		assertEquals("**X joined the game**", TextSanitizer.forDiscordEvent("X joined the game", Emphasis.BOLD));
+	}
+
+	@Test
 	void eventEscapesInner() {
 		assertEquals("*\\*a\\* joined*", TextSanitizer.forDiscordEvent("*a* joined", Emphasis.ITALIC));
 	}
