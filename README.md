@@ -6,7 +6,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 ## Features
 
-- Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths, advancements and server start/stop appear under the server's name and `server-icon.png`. Both go through a webhook.
+- Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths, advancements and server start/stop appear under the server's name and icon. Both go through a webhook.
 - Discord → Minecraft: messages appear as colored system messages with a hover showing the Discord account and a clickable link to the message. Attachments appear as clickable `[image]` / `[file: name]` labels.
 - Works with vanilla clients. Mass mentions (`@everyone`, `@here`) are neutralized in both directions.
 
@@ -35,7 +35,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 Without **Manage Webhooks** the bridge falls back to bot messages formatted as `**Name**: text`, and `/discordbridge status` shows the reason. A player whose name contains `discord` or `clyde` is always sent this way, because Discord refuses those webhook names.
 
-The bridge uploads `server-icon.png` from the server folder as the webhook's avatar on start and on `/discordbridge reload`, replacing any avatar set by hand. Without that file the webhook keeps its current avatar.
+The server icon is found the way Minecraft finds it for the server list: `server-icon.png` in the server folder, otherwise `icon.png` inside the world save. Singleplayer worlds get an `icon.png` automatically; dedicated servers do not. The bridge uploads it as the webhook's avatar on start and on `/discordbridge reload`, replacing any avatar set by hand. With neither file, the webhook keeps its current avatar.
 
 ## Configuration
 
@@ -115,6 +115,14 @@ The bot token grants full control of the bot. Never share it, commit it, or type
 ```
 
 The shaded jar is `build/libs/discordbridge-<version>.jar`. Run the tests alone with `./gradlew test`.
+
+```bash
+./gradlew runClientGameTest
+```
+
+This opens a real Minecraft client, sends it Discord-style messages, clicks through the settings screen, and compares screenshots with the reference images in `src/gametest/resources/templates`. It needs a display and no Discord bot, and `build` does not run it. The screenshots it took are in `build/run/clientGameTest/screenshots`.
+
+After an intended visual change, delete the affected reference image and run it again to save a new one. Look at the new image before you commit it: a missing reference is saved, not reported as a failure.
 
 ## License
 

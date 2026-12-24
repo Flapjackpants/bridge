@@ -21,10 +21,12 @@ import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.entities.EmbedType;
@@ -43,6 +45,7 @@ import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.exceptions.InvalidTokenException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.requests.restaction.AuditableRestAction;
 import net.dv8tion.jda.api.utils.ImageProxy;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import net.minecraft.network.chat.Component;
@@ -77,6 +80,7 @@ public final class DiscordBridge {
 	private volatile @Nullable JDA jda;
 	private volatile @Nullable TextChannel channel;
 	private volatile @Nullable Webhook webhook;
+	private volatile boolean iconSent;
 	private volatile @Nullable ScheduledExecutorService scheduler;
 
 	public DiscordBridge(MinecraftServer server, BridgeConfig cfg) {
@@ -197,25 +201,37 @@ public final class DiscordBridge {
 		}, this::webhookFallback);
 	}
 
-	/** Uploads server-icon.png as the webhook's own avatar, which server events show, then goes live. */
 	private void useWebhook(Webhook w) {
 		webhook = w;
-		Path icon = server.getFile("server-icon.png");
-		if (!Files.isRegularFile(icon)) {
-			connected();
-			return;
-		}
-		try {
-			w.getManager().setAvatar(Icon.from(Files.readAllBytes(icon), Icon.IconType.PNG))
-					.queue(ok -> connected(), this::iconFailed);
-		} catch (IOException | RuntimeException e) {
-			iconFailed(e);
-		}
+		uploadIcon(w, this::connected);
 	}
 
-	private void iconFailed(Throwable err) {
-		LOG.warn("Could not set server-icon.png as the webhook avatar: {}", err.getMessage());
-		connected();
+	/** Same rule as the server list: server-icon.png, else the icon.png inside the world save. */
+	private Optional<Path> iconFile() {
+		return Optional.of(server.getFile("server-icon.png")).filter(Files::isRegularFile)
+				.or(() -> server.getWorldScreenshotFile().filter(Files::isRegularFile));
+	}
+
+	/** Makes the server icon the webhook's own avatar, which server events show. Runs {@code then} in every case. */
+	private void uploadIcon(Webhook w, Runnable then) {
+		Path icon = iconFile().orElse(null);
+		if (icon == null) {
+			then.run();
+			return;
+		}
+		iconSent = true;
+		Consumer<Throwable> failed = err -> {
+			LOG.warn("Could not set {} as the webhook avatar: {}", icon, err.getMessage());
+			then.run();
+		};
+		AuditableRestAction<Void> upload;
+		try {
+			upload = w.getManager().setAvatar(Icon.from(Files.readAllBytes(icon), Icon.IconType.PNG));
+		} catch (IOException | RuntimeException e) {
+			failed.accept(e);
+			return;
+		}
+		upload.queue(ok -> then.run(), failed);
 	}
 
 	private void deliver(OutboundBatcher.Outbound o) {
@@ -224,6 +240,9 @@ public final class DiscordBridge {
 			return;
 		}
 		Webhook wh = webhook;
+		if (wh != null && !iconSent) {
+			uploadIcon(wh, () -> {}); // the game writes a new world's icon.png only after the first player joins
+		}
 		String name = o.authorName() == null ? cfg.effectiveServerName() : o.authorName();
 		if (wh == null || !TextSanitizer.isWebhookNameAllowed(name)) {
 			String text = o.authorName() == null

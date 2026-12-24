@@ -34,7 +34,7 @@ public final class BridgeConfig {
 	public boolean enableInSingleplayer = false;
 	public boolean useWebhook = true;
 	public String avatarUrlTemplate = "https://mc-heads.net/avatar/{uuid}/64"; // {uuid} and {name} placeholders
-	public String serverName = DEFAULT_SERVER_NAME; // author name of server events; the picture is server-icon.png
+	public String serverName = DEFAULT_SERVER_NAME; // author name of server events; the picture is the server or world icon
 	public String discordPrefix = "[Discord] ";
 	public String prefixColor = "#5865F2";
 	public String nameColor = "#7289DA";
