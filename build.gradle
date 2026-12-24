@@ -33,6 +33,17 @@ loom {
 	}
 }
 
+fabricApi {
+	// src/gametest: launches the real client and compares screenshots, see README "Build"
+	configureTests {
+		createSourceSet = true
+		modId = "discordbridge-gametest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"

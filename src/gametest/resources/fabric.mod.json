@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "discordbridge-gametest",
+	"version": "1.0.0",
+	"name": "Discord Bridge Game Tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"io.github.flapjackpants.discordbridge.gametest.ChatAppearanceTest"
+		]
+	},
+	"depends": {
+		"discordbridge": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}
