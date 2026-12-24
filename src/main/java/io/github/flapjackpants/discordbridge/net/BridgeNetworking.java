@@ -1,13 +1,18 @@
 package io.github.flapjackpants.discordbridge.net;
 
+import io.github.flapjackpants.discordbridge.text.ReplyQuote;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,6 +56,18 @@ public final class BridgeNetworking {
 
 	public static void clear() {
 		VERSIONS.clear();
+	}
+
+	/** Shows the quote to everyone, with a highlight and a ping for the player being answered. Server thread only. */
+	public static void broadcastQuote(MinecraftServer server, ReplyQuote quote) {
+		ServerPlayer target = quote.fromMinecraft() ? server.getPlayerList().getPlayerByName(quote.author()) : null;
+		Component plain = quote.render(false);
+		server.getPlayerList().broadcastSystemMessage(plain, p -> p == target ? quote.render(true) : plain, false);
+		if (target != null) {
+			target.connection.send(new ClientboundSoundEntityPacket(
+					BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.EXPERIENCE_ORB_PICKUP),
+					SoundSource.PLAYERS, target, 0.5f, 1.0f, target.getRandom().nextLong()));
+		}
 	}
 
 	/** Server thread only. */

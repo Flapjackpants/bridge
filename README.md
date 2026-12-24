@@ -8,6 +8,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 - Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths, advancements and server start/stop appear under the server's name and icon. Both go through a webhook.
 - Discord → Minecraft: messages appear as colored system messages with a hover showing the Discord account and a clickable link to the message. Attachments appear as clickable `[image]` / `[file: name]` labels.
+- Discord replies show the original message in a gray line above them; hover it for more of the text. A player whose Minecraft message is answered sees their name in yellow and hears a ping. Without a webhook the bridge cannot tell whose message it was, so there is no highlight or ping.
 - Works with vanilla clients. Mass mentions (`@everyone`, `@here`) are neutralized in both directions.
 
 ## Requirements

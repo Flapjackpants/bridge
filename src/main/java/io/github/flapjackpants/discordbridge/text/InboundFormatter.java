@@ -29,9 +29,6 @@ public final class InboundFormatter {
 
 		List<Segment> out = new ArrayList<>();
 		out.add(new Segment(cfg.discordPrefix, Role.PREFIX, null, null));
-		if (m.replyToName() != null) {
-			out.add(new Segment("↪ " + TextSanitizer.stripLegacyFormatting(m.replyToName()) + " ", Role.REPLY, null, null));
-		}
 		out.add(new Segment("<" + TextSanitizer.stripLegacyFormatting(m.authorDisplayName()) + ">", Role.NAME,
 				m.jumpUrl(), "Sent from Discord by @" + m.authorUsername()));
 		if (!body.isBlank()) {

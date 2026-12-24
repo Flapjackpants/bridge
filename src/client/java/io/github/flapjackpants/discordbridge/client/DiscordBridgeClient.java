@@ -34,7 +34,7 @@ public final class DiscordBridgeClient implements ClientModInitializer {
 			Component shown = ComponentRenderer.withPrefix(payload.fallback(), cfg.prefixText(), cfg.prefixRgb());
 			RichMessage message = payload.message();
 			if (cfg.roleColors && message.authorColor() != null) {
-				shown = ComponentRenderer.withNameColor(shown, message.replyToName() != null, message.authorColor());
+				shown = ComponentRenderer.withNameColor(shown, message.authorColor());
 			}
 			ChatMedia.register(shown, message.media(), message.emojis());
 			ctx.client().gui.chatListener().handleSystemMessage(shown, false);

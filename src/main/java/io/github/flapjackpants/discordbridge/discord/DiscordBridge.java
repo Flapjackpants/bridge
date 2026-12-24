@@ -10,6 +10,7 @@ import io.github.flapjackpants.discordbridge.text.Emojis;
 import io.github.flapjackpants.discordbridge.text.Emphasis;
 import io.github.flapjackpants.discordbridge.text.InboundFormatter;
 import io.github.flapjackpants.discordbridge.text.InboundMessage;
+import io.github.flapjackpants.discordbridge.text.ReplyQuote;
 import io.github.flapjackpants.discordbridge.text.Segment;
 import io.github.flapjackpants.discordbridge.text.TextSanitizer;
 import java.awt.Color;
@@ -285,6 +286,21 @@ public final class DiscordBridge {
 				roleColor == null ? null : roleColor.getRGB() & 0xFFFFFF);
 	}
 
+	/** Null when the message is not a reply, or the original was deleted. */
+	private @Nullable ReplyQuote quoteOf(Message message) {
+		Message ref = message.getReferencedMessage();
+		if (ref == null) {
+			return null;
+		}
+		String label = !ref.getAttachments().isEmpty()
+				? (ref.getAttachments().get(0).isImage() ? "[image]" : "[file: " + ref.getAttachments().get(0).getFileName() + "]")
+				: !ref.getStickers().isEmpty() ? "[sticker: " + ref.getStickers().get(0).getName() + "]" : "[message]";
+		Webhook wh = webhook;
+		boolean fromMinecraft = wh != null && ref.getAuthor().getIdLong() == wh.getIdLong();
+		return ReplyQuote.of(ref.getAuthor().getEffectiveName(), ref.getContentStripped(), label, fromMinecraft,
+				cfg.maxInboundLength, cfg.maxInboundLines);
+	}
+
 	private static List<MediaPipeline.Candidate> mediaCandidates(Message m) {
 		List<MediaPipeline.Candidate> out = new ArrayList<>();
 		for (Message.Attachment a : m.getAttachments()) {
@@ -336,7 +352,13 @@ public final class DiscordBridge {
 		}
 		Component fallback = ComponentRenderer.render(segments, cfg);
 		RichMessage rich = cfg.richMedia && BridgeNetworking.anyRich() ? RichMessage.from(in, cfg) : null;
-		server.execute(() -> BridgeNetworking.broadcast(server, fallback, rich));
+		ReplyQuote quote = quoteOf(message);
+		server.execute(() -> {
+			if (quote != null) {
+				BridgeNetworking.broadcastQuote(server, quote);
+			}
+			BridgeNetworking.broadcast(server, fallback, rich);
+		});
 	}
 
 	private final class Listener extends ListenerAdapter {
