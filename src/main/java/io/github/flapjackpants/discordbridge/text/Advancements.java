@@ -28,6 +28,6 @@ public final class Advancements {
 				return parts.isEmpty() ? Optional.empty() : Optional.of(parts.getLast().getString());
 			}
 			return Optional.<String>empty();
-		}, Style.EMPTY).orElse("");
+		}, "", Style.EMPTY).orElse("");
 	}
 }

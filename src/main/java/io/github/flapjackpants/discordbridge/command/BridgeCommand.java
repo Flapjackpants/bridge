@@ -1,14 +1,16 @@
 package io.github.flapjackpants.discordbridge.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import io.github.flapjackpants.discordbridge.DiscordBridgeMod;
 import io.github.flapjackpants.discordbridge.config.BridgeConfig;
 import io.github.flapjackpants.discordbridge.discord.DiscordBridge;
 import java.io.IOException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
@@ -17,19 +19,20 @@ public final class BridgeCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> d) {
 		d.register(Commands.literal("discordbridge")
-				.requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
 				.then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
 				.then(Commands.literal("reload").executes(ctx -> reload(ctx.getSource())))
 				.then(Commands.literal("set")
-						.then(Commands.argument("key", StringArgumentType.word())
-								.suggests((ctx, b) -> SharedSuggestionProvider.suggest(BridgeConfig.settableKeys(), b))
-								.then(Commands.argument("value", StringArgumentType.greedyString())
+						.then(Commands.argument("key", StringArgument.word())
+								.suggests(SuggestionProviders.serverOnly((server, ctx, b) ->
+										SuggestionContext.suggest(BridgeConfig.settableKeys(), b)))
+								.then(Commands.argument("value", StringArgument.greedyString())
 										.executes(ctx -> set(ctx.getSource(),
-												StringArgumentType.getString(ctx, "key"),
-												StringArgumentType.getString(ctx, "value"))))))
+												StringArgument.getString(ctx, "key"),
+												StringArgument.getString(ctx, "value"))))))
 				.then(Commands.literal("token")
-						.then(Commands.argument("token", StringArgumentType.greedyString())
-								.executes(ctx -> token(ctx.getSource(), StringArgumentType.getString(ctx, "token"))))));
+						.then(Commands.argument("token", StringArgument.greedyString())
+								.executes(ctx -> token(ctx.getSource(), StringArgument.getString(ctx, "token"))))));
 	}
 
 	private static void say(CommandSourceStack src, String text) {

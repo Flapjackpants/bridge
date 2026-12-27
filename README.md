@@ -13,7 +13,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 ## Requirements
 
-- Minecraft 26.3
+- Minecraft 26.4 or 26.4.1
 - Java 25
 - [Fabric Loader](https://fabricmc.net/use/) 0.19.3 or newer and [Fabric API](https://modrinth.com/mod/fabric-api)
 - A Discord bot (see [Discord bot setup](#discord-bot-setup))
