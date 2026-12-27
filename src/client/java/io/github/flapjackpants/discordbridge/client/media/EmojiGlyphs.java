@@ -2,15 +2,14 @@ package io.github.flapjackpants.discordbridge.client.media;
 
 import com.mojang.blaze3d.font.GlyphInfo;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.serialization.MapCodec;
 import io.github.flapjackpants.discordbridge.media.MediaGeometry;
 import io.github.flapjackpants.discordbridge.media.MediaRef;
 import io.github.flapjackpants.discordbridge.text.EmojiRef;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
 import net.minecraft.client.gui.font.PlainTextRenderable;
 import net.minecraft.client.gui.font.TextRenderable;
@@ -135,13 +134,13 @@ public final class EmojiGlyphs {
 		}
 
 		@Override
-		public RenderPipeline guiPipeline() {
+		public GuiPipeline guiPipeline() {
 			return GlyphRenderTypes.createForColorTexture(d.texture()).guiPipeline();
 		}
 
 		@Override
 		public GpuTextureView textureView() {
-			return Minecraft.getInstance().getTextureManager().getTexture(d.texture()).getTextureView();
+			return d.resources().textureView();
 		}
 	}
 }

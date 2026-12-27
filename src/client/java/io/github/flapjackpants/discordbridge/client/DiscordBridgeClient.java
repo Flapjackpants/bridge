@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -52,7 +53,7 @@ public final class DiscordBridgeClient implements ClientModInitializer {
 				case XP -> SoundEvents.EXPERIENCE_ORB_PICKUP;
 				case DISCORD -> REPLY_PING;
 			};
-			ctx.client().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, 0.5f));
+			ctx.client().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1.0f, 0.5f));
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {

@@ -21,7 +21,7 @@ import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
@@ -197,7 +197,7 @@ public final class ChatMedia {
 					return;
 				}
 				int f = d.frame(ClientMediaManager.nowMs());
-				g.blit(RenderPipelines.GUI_TEXTURED, d.texture(), 0, top, s.u(f), s.v(f) + sl.srcTop(),
+				g.blit(GuiPipeline.TEXTURED, d.texture(), 0, top, s.u(f), s.v(f) + sl.srcTop(),
 						row.boxWidth(), sl.destHeight(), s.frameWidth(), sl.srcHeight(), s.width(), s.height(),
 						ARGB.white(opacity));
 				return;

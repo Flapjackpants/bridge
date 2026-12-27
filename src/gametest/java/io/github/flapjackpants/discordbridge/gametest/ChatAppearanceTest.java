@@ -34,7 +34,7 @@ public final class ChatAppearanceTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			context.waitFor(mc -> BridgeNetworking.anyRich());
 			List<String> pings = new CopyOnWriteArrayList<>();
-			context.runOnClient(mc -> mc.getSoundManager().addListener((sound, events, range) -> {
+			context.runOnClient(mc -> mc.getSoundManager().addListener((sound, events, range, loaded) -> {
 				String id = sound.getIdentifier().toString();
 				if (id.equals(XP_SOUND) || id.equals(DISCORD_SOUND)) {
 					pings.add(id);

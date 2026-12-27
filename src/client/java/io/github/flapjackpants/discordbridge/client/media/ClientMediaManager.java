@@ -25,7 +25,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -38,7 +39,8 @@ public final class ClientMediaManager {
 
 	public enum State { LOADING, READY, FAILED, TOO_LARGE }
 
-	public record Drawable(Identifier texture, MediaGeometry.Sheet sheet, int[] delaysMs, long startMs) {
+	public record Drawable(Identifier texture, TextureResources resources, MediaGeometry.Sheet sheet, int[] delaysMs,
+			long startMs) {
 		/** Frame index to draw at nowMs (same clock as ClientMediaManager.nowMs()). */
 		public int frame(long nowMs) {
 			return MediaLayout.frameAt(delaysMs, nowMs - startMs);
@@ -170,9 +172,7 @@ public final class ClientMediaManager {
 	public void clear() {
 		generation++;
 		for (Entry e : entries.values()) {
-			if (e.drawable != null) {
-				mc.getTextureManager().release(e.drawable.texture());
-			}
+			free(e);
 		}
 		entries.clear();
 		budget = new LruBudget<>(cfg.memoryBudgetBytes());
@@ -226,8 +226,12 @@ public final class ClientMediaManager {
 			return;
 		}
 		Identifier id = Identifier.fromNamespaceAndPath("discordbridge", "media/" + textureSeq++);
-		mc.getTextureManager().register(id, new DynamicTexture(() -> "discordbridge media " + id, img));
-		e.drawable = new Drawable(id, r.sheet(), r.delaysMs(), nowMs());
+		TextureResources resources;
+		try (img) {
+			resources = TextureResources.from2dImage(() -> "discordbridge media " + id, img);
+		}
+		mc.getTextureManager().registerProvider(id, new ExternalTextureProvider(resources));
+		e.drawable = new Drawable(id, resources, r.sheet(), r.delaysMs(), nowMs());
 		e.state = State.READY;
 		budget.put(ref, 4L * r.sheet().width() * r.sheet().height(), nowMs());
 		for (MediaRef old : budget.evict(nowMs(), PROTECT_MS)) {
@@ -237,8 +241,16 @@ public final class ClientMediaManager {
 
 	private void release(MediaRef ref) {
 		Entry e = entries.remove(ref);
-		if (e != null && e.drawable != null) {
+		if (e != null) {
+			free(e);
+		}
+	}
+
+	/** The texture manager never closes the GPU texture behind an ExternalTextureProvider, so this does. */
+	private void free(Entry e) {
+		if (e.drawable != null) {
 			mc.getTextureManager().release(e.drawable.texture());
+			e.drawable.resources().close();
 		}
 	}
 }

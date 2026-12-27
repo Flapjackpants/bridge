@@ -51,8 +51,8 @@ public abstract class ChatComponentMixin implements ChatMediaHost {
 		scrollChat(0);
 	}
 
-	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("HEAD"))
-	private void discordbridge$resetHover(GuiGraphicsExtractor graphics, Font font, int ticks, int mouseX, int mouseY,
+	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("HEAD"))
+	private void discordbridge$resetHover(GuiGraphicsExtractor graphics, Font font, int ticks,
 			ChatComponent.DisplayMode displayMode, boolean changeCursorOnInsertions, CallbackInfo ci) {
 		if (ChatMedia.consumeDirty()) {
 			discordbridge$refreshKeepScroll();
