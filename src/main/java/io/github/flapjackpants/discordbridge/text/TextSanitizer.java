@@ -5,6 +5,7 @@ import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 
 public final class TextSanitizer {
 	private static final int DISCORD_LIMIT = 2000;
+	private static final int EMBED_AUTHOR_LIMIT = 256;
 	private static final String ELLIPSIS = "…";
 
 	private TextSanitizer() {}
@@ -46,6 +47,11 @@ public final class TextSanitizer {
 		}
 		String marker = emphasis.marker();
 		return marker + forDiscord(stripped, DISCORD_LIMIT - 2 * marker.length()) + marker;
+	}
+
+	/** Discord shows an embed's author line as plain text, so markdown stays unescaped. */
+	public static String forEmbedAuthor(String mcText) {
+		return truncate(stripLegacyFormatting(mcText).strip(), EMBED_AUTHOR_LIMIT);
 	}
 
 	public static String forMinecraft(String text, int maxLen, int maxLines) {

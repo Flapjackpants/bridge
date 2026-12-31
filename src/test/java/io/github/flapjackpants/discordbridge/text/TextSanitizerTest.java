@@ -74,6 +74,15 @@ class TextSanitizerTest {
 	}
 
 	@Test
+	void embedAuthor() {
+		assertEquals("a_b_ died", TextSanitizer.forEmbedAuthor(" §ca_b_ died "));
+		assertEquals("", TextSanitizer.forEmbedAuthor("  "));
+		String out = TextSanitizer.forEmbedAuthor("a".repeat(300));
+		assertEquals(256, out.length());
+		assertTrue(out.endsWith("…"));
+	}
+
+	@Test
 	void webhookNames() {
 		assertTrue(TextSanitizer.isWebhookNameAllowed("Minecraft Server"));
 		assertTrue(TextSanitizer.isWebhookNameAllowed("a".repeat(80)));
