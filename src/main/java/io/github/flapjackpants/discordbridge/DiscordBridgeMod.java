@@ -9,6 +9,7 @@ import io.github.flapjackpants.discordbridge.text.Advancements;
 import io.github.flapjackpants.discordbridge.text.Emphasis;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +29,10 @@ import org.slf4j.LoggerFactory;
 public final class DiscordBridgeMod implements ModInitializer {
 	public static final String MOD_ID = "discordbridge";
 	private static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+	private static final int JOIN_COLOR = 0x57F287;
+	private static final int LEAVE_COLOR = 0xED4245;
+	private static final int DEATH_COLOR = 0x4F545C;
+	private static final int ADVANCEMENT_COLOR = 0xF1C40F;
 	private static final Object LOCK = new Object();
 
 	private static volatile BridgeConfig config = new BridgeConfig();
@@ -135,7 +140,8 @@ public final class DiscordBridgeMod implements ModInitializer {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
 			DiscordBridge b = bridge;
 			if (b != null && config.relayJoinLeave) {
-				b.sendEvent(handler.getPlayer().getName().getString() + " joined the game", Emphasis.BOLD);
+				ServerPlayer p = handler.getPlayer();
+				b.sendPlayerEvent(p, p.getName().getString() + " joined the game", "", JOIN_COLOR);
 			}
 		});
 
@@ -143,22 +149,30 @@ public final class DiscordBridgeMod implements ModInitializer {
 			BridgeNetworking.forget(handler.getPlayer().getUUID());
 			DiscordBridge b = bridge;
 			if (b != null && config.relayJoinLeave) {
-				b.sendEvent(handler.getPlayer().getName().getString() + " left the game", Emphasis.BOLD);
+				ServerPlayer p = handler.getPlayer();
+				b.sendPlayerEvent(p, p.getName().getString() + " left the game", "", LEAVE_COLOR);
 			}
 		});
 
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			DiscordBridge b = bridge;
 			if (b != null && config.relayDeaths && entity instanceof ServerPlayer p) {
-				b.sendEvent(source.getLocalizedDeathMessage(p).getString(), Emphasis.BOLD);
+				b.sendPlayerEvent(p, source.getLocalizedDeathMessage(p).getString(), "", DEATH_COLOR);
 			}
 		});
 
 		ServerMessageEvents.GAME_MESSAGE.register((s, message, overlay) -> {
 			DiscordBridge b = bridge;
 			if (b != null && config.relayAdvancements && Advancements.isAnnouncement(message)) {
-				b.sendEvent(message.getString(), Emphasis.BOLD);
-				b.sendEvent(Advancements.description(message), Emphasis.ITALIC); // blank is skipped
+				String description = Advancements.description(message);
+				UUID id = Advancements.player(message);
+				ServerPlayer p = id == null ? null : s.getPlayerList().getPlayer(id);
+				if (p != null) {
+					b.sendPlayerEvent(p, message.getString(), description, ADVANCEMENT_COLOR);
+				} else {
+					b.sendEvent(message.getString(), Emphasis.BOLD);
+					b.sendEvent(description, Emphasis.ITALIC); // blank is skipped
+				}
 			}
 		});
 

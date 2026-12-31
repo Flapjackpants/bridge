@@ -6,7 +6,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 
 ## Features
 
-- Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths, advancements and server start/stop appear under the server's name and icon. Both go through a webhook.
+- Minecraft → Discord: chat appears under the player's name and head avatar. Joins, leaves, deaths and advancements appear under the server's name and icon as colored cards with the player's head. Server start/stop appears there as plain text. All go through a webhook.
 - Discord → Minecraft: messages appear as colored system messages with a hover showing the Discord account and a clickable link to the message. Attachments appear as clickable `[image]` / `[file: name]` labels.
 - Discord replies show the original message in a gray line above them; hover it for more of the text. A player whose Minecraft message is answered sees their name in yellow and hears a ping; modded clients can choose the sound. Without a webhook the bridge cannot tell whose message it was, so there is no highlight or ping.
 - Works with vanilla clients. Mass mentions (`@everyone`, `@here`) are neutralized in both directions.
@@ -34,7 +34,7 @@ Fabric mod that links a Minecraft server's chat to a Discord channel.
 5. In Discord enable Developer Mode (User Settings → Advanced), right-click the target channel → **Copy ID**.
 6. Put the token and channel ID in the config (below), then run `discordbridge reload` from the console.
 
-Without **Manage Webhooks** the bridge falls back to bot messages formatted as `**Name**: text`, and `/discordbridge status` shows the reason. A player whose name contains `discord` or `clyde` is always sent this way, because Discord refuses those webhook names.
+Without **Manage Webhooks** the bridge falls back to bot messages formatted as `**Name**: text`, and `/discordbridge status` shows the reason. Without **Embed Links** as well, player events are plain text instead of cards. A player whose name contains `discord` or `clyde` is always sent this way, because Discord refuses those webhook names.
 
 The server icon is found the way Minecraft finds it for the server list: `server-icon.png` in the server folder, otherwise `icon.png` inside the world save. Singleplayer worlds get an `icon.png` automatically; dedicated servers do not. The bridge uploads it as the webhook's avatar on start and on `/discordbridge reload`, replacing any avatar set by hand. With neither file, the webhook keeps its current avatar.
 
@@ -48,7 +48,7 @@ File: `config/discordbridge-server.json`. The token can instead come from the en
 | `channelId` | `""` | Numeric ID of the bridged channel. |
 | `enableInSingleplayer` | `false` | Run the bridge in singleplayer worlds. |
 | `useWebhook` | `true` | Send chat through a webhook named `Minecraft Bridge`. |
-| `avatarUrlTemplate` | `https://mc-heads.net/avatar/{uuid}/64` | Avatar URL; `{uuid}` and `{name}` are replaced. |
+| `avatarUrlTemplate` | `https://mc-heads.net/avatar/{uuid}/64` | Avatar URL for chat and player event cards; `{uuid}` and `{name}` are replaced. |
 | `serverName` | `Minecraft Server` | Name shown on server events. Up to 80 characters; must not contain `discord` or `clyde`. |
 | `discordPrefix` | `[Discord] ` | Prefix on Discord messages shown to vanilla clients (modded clients use their own setting). |
 | `prefixColor` | `#5865F2` | Prefix color. |

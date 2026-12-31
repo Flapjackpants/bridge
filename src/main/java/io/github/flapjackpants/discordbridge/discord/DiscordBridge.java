@@ -28,8 +28,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.EmbedType;
 import net.dv8tion.jda.api.entities.Icon;
 import net.dv8tion.jda.api.entities.Message;
@@ -142,11 +144,14 @@ public final class DiscordBridge {
 		if (content.isBlank()) {
 			return;
 		}
-		String name = player.getName().getString();
-		String avatar = cfg.avatarUrlTemplate
+		batcher.enqueue(new OutboundBatcher.Outbound(player.getName().getString(), avatarUrl(player), content));
+	}
+
+	/** Null when a hand-edited config has no template. */
+	private @Nullable String avatarUrl(ServerPlayer player) {
+		return cfg.avatarUrlTemplate == null ? null : cfg.avatarUrlTemplate
 				.replace("{uuid}", player.getUUID().toString().replace("-", ""))
-				.replace("{name}", name);
-		batcher.enqueue(new OutboundBatcher.Outbound(name, avatar, content));
+				.replace("{name}", player.getName().getString());
 	}
 
 	public void sendEvent(String plainText, Emphasis emphasis) {
@@ -154,6 +159,31 @@ public final class DiscordBridge {
 		if (!content.isBlank()) {
 			batcher.enqueue(new OutboundBatcher.Outbound(null, null, content));
 		}
+	}
+
+	/** Sends a card with the player's head. {@code description} may be blank. */
+	public void sendPlayerEvent(ServerPlayer player, String text, String description, int color) {
+		String content = TextSanitizer.forDiscordEvent(text, Emphasis.BOLD);
+		if (content.isBlank()) {
+			return;
+		}
+		String detail = TextSanitizer.forDiscordEvent(description, Emphasis.ITALIC);
+		MessageEmbed embed = playerEmbed(text, detail, avatarUrl(player), color);
+		if (!detail.isEmpty() && content.length() + 1 + detail.length() <= Message.MAX_CONTENT_LENGTH) {
+			content += "\n" + detail;
+		}
+		batcher.enqueue(new OutboundBatcher.Outbound(null, null, content, List.of(embed)));
+	}
+
+	static MessageEmbed playerEmbed(String text, String description, @Nullable String iconUrl, int color) {
+		// JDA throws on a bad URL, and avatarUrlTemplate is free text; a card without a head is better than none
+		boolean iconOk = iconUrl != null && iconUrl.length() <= MessageEmbed.URL_MAX_LENGTH
+				&& EmbedBuilder.URL_PATTERN.matcher(iconUrl).matches();
+		return new EmbedBuilder()
+				.setAuthor(TextSanitizer.forEmbedAuthor(text), null, iconOk ? iconUrl : null)
+				.setDescription(description)
+				.setColor(color)
+				.build();
 	}
 
 	public Status status() {
@@ -249,11 +279,13 @@ public final class DiscordBridge {
 			String text = o.authorName() == null
 					? o.content()
 					: "**" + MarkdownSanitizer.escape(o.authorName()) + "**: " + o.content();
-			ch.sendMessage(text)
+			boolean cards = !o.embeds().isEmpty()
+					&& ch.getGuild().getSelfMember().hasPermission(ch, Permission.MESSAGE_EMBED_LINKS);
+			(cards ? ch.sendMessageEmbeds(o.embeds()) : ch.sendMessage(text))
 					.setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
 					.queue(null, err -> LOG.warn("Failed to send Discord message: {}", err.getMessage()));
 		} else {
-			wh.sendMessage(o.content())
+			(o.embeds().isEmpty() ? wh.sendMessage(o.content()) : wh.sendMessageEmbeds(o.embeds()))
 					.setUsername(name)
 					.setAvatarUrl(o.avatarUrl())
 					.setAllowedMentions(EnumSet.noneOf(Message.MentionType.class))
@@ -294,11 +326,18 @@ public final class DiscordBridge {
 		}
 		String label = !ref.getAttachments().isEmpty()
 				? (ref.getAttachments().get(0).isImage() ? "[image]" : "[file: " + ref.getAttachments().get(0).getFileName() + "]")
-				: !ref.getStickers().isEmpty() ? "[sticker: " + ref.getStickers().get(0).getName() + "]" : "[message]";
+				: !ref.getStickers().isEmpty() ? "[sticker: " + ref.getStickers().get(0).getName() + "]"
+				: cardText(ref.getEmbeds());
 		Webhook wh = webhook;
 		boolean fromMinecraft = wh != null && ref.getAuthor().getIdLong() == wh.getIdLong();
 		return ReplyQuote.of(ref.getAuthor().getEffectiveName(), ref.getContentStripped(), label, fromMinecraft,
 				cfg.maxInboundLength, cfg.maxInboundLines);
+	}
+
+	/** The event text of a player card, which has no message content of its own. */
+	static String cardText(List<MessageEmbed> embeds) {
+		MessageEmbed.AuthorInfo author = embeds.isEmpty() ? null : embeds.get(0).getAuthor();
+		return author == null || author.getName() == null ? "[message]" : author.getName();
 	}
 
 	private static List<MediaPipeline.Candidate> mediaCandidates(Message m) {

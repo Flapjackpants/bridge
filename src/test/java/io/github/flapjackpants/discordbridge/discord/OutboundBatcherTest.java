@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.flapjackpants.discordbridge.discord.OutboundBatcher.Outbound;
 import java.util.List;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import org.junit.jupiter.api.Test;
 
 class OutboundBatcherTest {
@@ -20,6 +22,32 @@ class OutboundBatcherTest {
 		assertEquals(1, out.size());
 		assertEquals("one\ntwo", out.get(0).content());
 		assertTrue(b.drainMerged().isEmpty());
+	}
+
+	private static Outbound card(String text) {
+		return new Outbound(null, null, text, List.of(new EmbedBuilder().setAuthor(text).build()));
+	}
+
+	@Test
+	void mergesCardsUpToTen() {
+		OutboundBatcher b = new OutboundBatcher(200);
+		for (int i = 0; i < 12; i++) {
+			b.enqueue(card("e" + i));
+		}
+		List<Outbound> out = b.drainMerged();
+		assertEquals(List.of(10, 2), out.stream().map(x -> x.embeds().size()).toList());
+		assertEquals("e10\ne11", out.get(1).content());
+		assertEquals(List.of("e10", "e11"),
+				out.get(1).embeds().stream().map(MessageEmbed::getAuthor).map(MessageEmbed.AuthorInfo::getName).toList());
+	}
+
+	@Test
+	void cardsDoNotMergeWithText() {
+		OutboundBatcher b = new OutboundBatcher(200);
+		b.enqueue(new Outbound(null, null, "Server started"));
+		b.enqueue(card("X joined the game"));
+		b.enqueue(new Outbound(null, null, "Server stopping"));
+		assertEquals(List.of(0, 1, 0), b.drainMerged().stream().map(x -> x.embeds().size()).toList());
 	}
 
 	@Test

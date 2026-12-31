@@ -8,6 +8,8 @@ import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +18,16 @@ public final class OutboundBatcher {
 	private static final Logger LOG = LoggerFactory.getLogger("discordbridge");
 	private static final int MAX_CONTENT = 2000;
 
-	/** authorName null = a server event, sent under the server's name and icon. */
-	public record Outbound(@Nullable String authorName, @Nullable String avatarUrl, String content) {}
+	/**
+	 * authorName null = a server event, sent under the server's name and icon.
+	 * When embeds is not empty, content is the text to send where embeds are not permitted.
+	 */
+	public record Outbound(@Nullable String authorName, @Nullable String avatarUrl, String content,
+			List<MessageEmbed> embeds) {
+		public Outbound(@Nullable String authorName, @Nullable String avatarUrl, String content) {
+			this(authorName, avatarUrl, content, List.of());
+		}
+	}
 
 	private final int maxPending;
 	private final ArrayDeque<Outbound> pending = new ArrayDeque<>();
@@ -49,8 +59,12 @@ public final class OutboundBatcher {
 			if (cur != null
 					&& Objects.equals(cur.authorName(), next.authorName())
 					&& Objects.equals(cur.avatarUrl(), next.avatarUrl())
+					&& cur.embeds().isEmpty() == next.embeds().isEmpty()
+					&& cur.embeds().size() + next.embeds().size() <= Message.MAX_EMBED_COUNT
 					&& cur.content().length() + 1 + next.content().length() <= MAX_CONTENT) {
-				cur = new Outbound(cur.authorName(), cur.avatarUrl(), cur.content() + "\n" + next.content());
+				List<MessageEmbed> embeds = new ArrayList<>(cur.embeds());
+				embeds.addAll(next.embeds());
+				cur = new Outbound(cur.authorName(), cur.avatarUrl(), cur.content() + "\n" + next.content(), embeds);
 			} else {
 				if (cur != null) {
 					out.add(cur);
